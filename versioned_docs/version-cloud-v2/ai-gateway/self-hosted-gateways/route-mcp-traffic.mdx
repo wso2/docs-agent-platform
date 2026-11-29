@@ -41,14 +41,14 @@ A self-hosted gateway is never selected for you. Select it explicitly when you d
 1. In [Agent Control Plane](#), go to **Resources** → **MCP servers** and click **Register MCP server**.
 2. Enter a **Name**. The **Handle** is generated from it and cannot be changed later. Keep the default **Version**. Agent Control Plane replaces it with the version that the MCP server reports. Optionally, set the **Context**.
 3. Under **Endpoints**, click **Add endpoint** and enter the **MCP Server Endpoint URL**. Agent Control Plane reads the server and shows how many tools, resources, and prompts it exposes.
-4. Under **Deployment Configuration**, select the **Environment** check box, which is cleared by default. A gateway list appears and shows the managed **Default API Gateway**. Select your self-hosted gateway.
+4. Under **Deployment Configuration**, select the **Environment** check box, which is cleared by default. A gateway list appears with the managed **Default Gateway - Development** preselected. Select your self-hosted gateway instead.
 5. Click **Add endpoint**, then click **Create**.
 
 ![The Register MCP Server form with an endpoint URL and the self-hosted gateway selected under Deployment Configuration](../../img/ai-gateway/deploy-mcp-server-form.png)
 
 After you click **Create**, the MCP servers list opens. Open the server from the list. The **Overview** tab shows **Deployed** next to the deployment. The controller logs show `Runtime deploy config added` with `kind=Mcp`.
 
-![The MCP server page showing the Deployed status for the default environment](../../img/ai-gateway/mcp-server-deployed.png)
+![The MCP server page showing the Deployed status for the Development environment](../../img/ai-gateway/mcp-server-deployed.png)
 
 :::note
 Self-hosted gateways support API key security for MCP servers only. On the **Security** tab, the method is **API Key**, and the key is sent in the `X-API-Key` header by default.

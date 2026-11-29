@@ -32,7 +32,7 @@ The **Unmanaged** view lists only agents that the latest scans still find. An ag
 
 ## Step 1: Open the Agent Registry
 
-1. In the Console, go to the organization level by closing the project selection in the top navigation.
+1. In the Console, click the organization name in the top navigation to go to the organization level.
 2. In the left navigation, click **Agent registry**.
 
 The **Agent Registry** page opens on the **Managed** view. Each view shows its agent count, for example **Managed (4)** and **Unmanaged (18)**.
@@ -168,12 +168,12 @@ A code agent can also run on Agent Manager instead of where it runs now. This op
 2. Select **Deploy as platform-hosted agent**.
 3. Select the **Project**, then click **Continue**.
 
-   The **Create a Platform-Hosted Agent** form opens with values filled in from the code: the name, description, **GitHub Repository**, **Branch**, **Project Path**, and language.
+   The **Create a Platform-Hosted Agent** form opens with values filled in from the code: the name, description, **GitHub Repository**, **Branch**, and **Project Path**. The build follows the agent's language: a Python or Ballerina agent gets that language's build, and any other language builds from a Dockerfile.
 
-4. Check the values, and complete the remaining settings, such as the **Start Command** and the agent type.
+4. Check the values, and complete the remaining settings, such as the agent type. For a Python agent, check the **Start Command**: it is not taken from the code.
 5. Click **Create and deploy**.
 
-Agent Manager builds the agent from its repository and runs it. After the agent is created, the unmanaged agent is linked to it. If the unmanaged agent was already managed as another agent, the new agent is created but not linked.
+Agent Manager builds the agent from its repository and runs it. After the agent is created, the unmanaged agent is linked to it and shows as **Managed**. The **Deploy as platform-hosted agent** option is offered only while the code agent is unmanaged.
 
 ## Next Steps
 

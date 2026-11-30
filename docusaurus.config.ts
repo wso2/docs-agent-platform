@@ -232,7 +232,8 @@ const config: Config = {
           })),
           ...['next', 'cloud', 'cloud-v2', latestVersion, ...stsVersions, 'latest'].map((alias) => ({
             from: `/${alias}`,
-            to: `/${alias === 'latest' ? latestVersion : alias}/get-started/what-is-amp`,
+            // cloud-v2 has no What is AMP page; it opens on its Quick Start Guide.
+            to: alias === 'cloud-v2' ? '/cloud-v2/quick-start' : `/${alias === 'latest' ? latestVersion : alias}/get-started/what-is-amp`,
           })),
         ],
         createRedirects(existingPath: string) {

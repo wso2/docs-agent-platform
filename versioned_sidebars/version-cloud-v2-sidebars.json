@@ -2,12 +2,6 @@
   "docsSidebar": [
     {
       "type": "doc",
-      "id": "get-started/what-is-amp",
-      "label": "Overview",
-      "className": "sidebar-section-icon-overview"
-    },
-    {
-      "type": "doc",
       "id": "quick-start",
       "label": "Quick Start Guide",
       "className": "sidebar-section-icon-quick-start"

@@ -1,0 +1,200 @@
+---
+sidebar_position: 34
+description: Find every agent in your organization in one list, review its governance, and bring the unmanaged agents that Shadow Agent Discovery finds under management.
+---
+
+# Agent Registry
+
+The Agent Registry lists every agent in a WSO2 Agent Manager organization. It shows the agents managed in every project, and the unmanaged agents that [Shadow Agent Discovery](./shadow-agent-discovery.mdx) finds running outside Agent Manager. Use it to review how each agent is governed, and to bring unmanaged agents under management.
+
+## Managed and Unmanaged Agents
+
+The registry has two views:
+
+| View | What it lists | Where the agents come from |
+|---|---|---|
+| **Managed** | Agents created or registered in a project of Agent Manager, both [platform-hosted and externally-hosted](../concepts/internal-and-external-agent.mdx) | Every project in the organization |
+| **Unmanaged** | Shadow agents: agents running outside Agent Manager that are not managed yet | [Shadow Agent Discovery](./shadow-agent-discovery.mdx): platform scans, source code scans, and inventory files |
+
+An unmanaged agent found in source code is called a code agent. Every other unmanaged agent was listed by an AI platform or an inventory file.
+
+When you manage an unmanaged agent, as described in [Step 5](#step-5-manage-an-unmanaged-agent), it leaves the **Unmanaged** view. It then appears in the **Managed** view, in the project you select.
+
+The **Unmanaged** view lists only agents that the latest scans still find. An agent that is no longer found drops out of the list. You can still open it from the page of a scan that found it, where it shows **No longer listed**. Its own page shows **No longer found**.
+
+## Prerequisites
+
+- Access to the WSO2 Agent Manager Console with the **Agent Manager Admin** role. The registry shows every agent and its governance across all projects. So it needs the `amp:agent-registry:read` scope, which only this predefined role has. The role also has the `amp:shadow-agent:read` and `amp:shadow-agent:manage` scopes, which the **Unmanaged** view and its actions need. See [Authorization](../reference/authorization.mdx).
+- For unmanaged agents to appear: at least one [Shadow Agent Discovery](./shadow-agent-discovery.mdx) source that has been scanned or has an uploaded inventory file.
+- To manage an unmanaged agent: at least one project to register it in.
+
+## Step 1: Open the Agent Registry
+
+1. In the Console, click the organization name in the top navigation to go to the organization level.
+2. In the left navigation, click **Agent Registry**.
+
+   Without the `amp:agent-registry:read` scope, the left navigation has no **Agent Registry** item. Opening the registry's address shows **You don't have access to the agent registry**.
+
+The **Agent Registry** page opens on the **Managed** view. Each view shows its agent count, for example **Managed (5)** and **Unmanaged (28)**.
+
+![Agent Registry page showing the Managed view with five agents in a table](../img/agent-registry/managed-agents.png)
+
+The **Managed** table has these columns:
+
+| Column | What it shows |
+|---|---|
+| **Agent** | The agent's name, whether it is platform-hosted or externally-hosted, its type, and its [agent kind](../concepts/agent-kind-and-catalog.mdx) when it has one |
+| **Project** | The project the agent belongs to |
+| **Created By** | The user who created the agent, or **Unknown** when Agent Manager cannot resolve the creator |
+| **Last deployed** | When the agent was last deployed in any environment. A platform-hosted agent that was never deployed shows **Never**. An externally-hosted agent shows a dash. |
+
+Click a row to open the agent's page.
+
+To see the agents as cards instead of a table, click the **Tile view** icon next to **Filters**. To switch back, click the **Table view** icon.
+
+![Agent Registry Managed view shown as tiles](../img/agent-registry/tile-view.png)
+
+When there are more than 10 agents, the table pages them, with 10, 25, or 50 rows per page. The tile view pages more than 12 agents, with 12, 24, or 48 tiles per page.
+
+## Step 2: Search and Filter Agents
+
+Enter text in the search box to narrow the list:
+
+- In the **Managed** view, the search box reads **Search by name, project, owner or tag**. It matches an agent's name, description, project, creator, and `key:value` tags.
+- In the **Unmanaged** view, it reads **Search by name, source or connector**. It matches an agent's name, source, scope, and connector.
+
+To filter the list:
+
+1. Click **Filters**.
+2. Select a value for each filter you need.
+3. Click **Filter**.
+
+![Filters panel of the Managed view with the Agent, Ownership, Deployment, and Access sections](../img/agent-registry/managed-filters.png)
+
+The **Managed** view has these filters:
+
+| Section | Filter | Options |
+|---|---|---|
+| **Agent** | **Hosting** | Platform, External |
+| **Agent** | **Type** | Chat, Custom API, A2A |
+| **Ownership** | **Project** | The projects that have agents |
+| **Ownership** | **Owner** | The users who created agents, and **Unknown** when a creator cannot be resolved |
+| **Ownership** | **Tag** | The `key:value` tags on the agents |
+| **Deployment** | **Environment** | The environments in the deployment pipelines of the agents' projects. Selecting one, with no **Status**, keeps the agents deployed there. |
+| **Deployment** | **Status** | Deployed, Suspended, Error, Deploying, Not deployed |
+| **Access** | **LLM provider** | The LLM providers the agents use, and **No LLM provider** |
+| **Access** | **MCP server** | The MCP servers the agents use, and **No MCP server** |
+
+**Status**, **LLM provider**, and **MCP server** look only at the environment you select in **Environment**. With no environment selected, they match an agent in any environment. **No LLM provider** and **No MCP server** match an agent that has none in any of the environments they look at.
+
+The **Unmanaged** view has a **Discovery** section with two filters:
+
+- **Source**: the platform that found the agent, such as Amazon Bedrock or Bring your own inventory.
+- **Connector**: the Shadow Agent Discovery connector that found the agent.
+
+Applied filters appear as chips above the list, with a count such as **Showing 6 of 28 agents**. Click the **×** on a chip to remove one filter, or click **Clear all** to remove the search and every filter. To clear the filters in the panel, click **Reset**, then **Filter**. Switching between the **Managed** and **Unmanaged** views clears the filters of the view you leave.
+
+![Unmanaged view filtered by the Amazon Bedrock source, showing 6 of 28 agents](../img/agent-registry/unmanaged-filtered.png)
+
+The search, view, and filters are kept in the page URL, so you can share a link to a filtered list.
+
+## Step 3: View a Managed Agent
+
+Click a managed agent to open its registry page. The page is read-only. To change the agent, click **Open in project**, which opens the agent in its project.
+
+![Registry page of a managed agent with the environment list, Open in project, the About and Governance cards, and the Status, Details, and Tags panel](../img/agent-registry/managed-agent.png)
+
+Select an environment in the environment list at the top of the page. The **Governance** card and the **Status** panel show that environment.
+
+| Section | What it shows |
+|---|---|
+| **About** | The agent's description. For an A2A agent, also the **Skills** from its agent card in the selected environment. |
+| **Governance** → **Identity** | Whether the agent's [Agent ID](../concepts/agentid.mdx) is issued. For a platform-hosted agent, also how callers authenticate to its endpoint: an API key, OAuth, both, or no credentials. |
+| **Governance** → **LLMs** | The agent's [LLM configurations](./configure-agent-llm-configuration.mdx) and the guardrails on each, or **No guardrails** |
+| **Governance** → **MCP servers** | The [MCP servers](./configure-agent-mcp-proxies.mdx) the agent uses and the tools found on each |
+| **Governance** → **Monitors** | The agent's [evaluation monitors](./evaluation-monitors.mdx) and their status |
+| **Status** | The **Deployment** status in the selected environment and when the agent was **Last deployed**. For an externally-hosted agent, **Last deployed** shows **Not deployed by Agent Manager**. |
+| **Details** | The project, type, creation time, and creator |
+| **Tags** | The agent's labels |
+
+A warning icon marks governance gaps, such as an LLM configuration with no guardrails, an endpoint with no security set, or an agent with no monitors. When Agent Manager cannot read a part of the governance, such as the monitors, that row says **Couldn't load** and names what it could not load. It does not show that part as not configured. Refresh the page to try again.
+
+## Step 4: View an Unmanaged Agent
+
+1. Click **Unmanaged** at the top of the Agent Registry page.
+2. Click an agent to open its page.
+
+![Unmanaged view with 28 agents in a table, with their source, connector, and when they were last seen](../img/agent-registry/unmanaged-agents.png)
+
+The **Unmanaged** table shows each agent's name and scope, its **Source** (the platform it was found on), the **Connector** that found it, and when it was **Last seen**. The most recently seen agents come first. Each row also has a checkbox and a **Delete agent** icon, described in [Delete Unmanaged Agents](#delete-unmanaged-agents).
+
+The agent's page shows what Shadow Agent Discovery knows about it. The header names the kind of agent and its platform, such as **AgentCore runtime on Amazon Bedrock**, and shows the **Unmanaged** label.
+
+![Page of an unmanaged AgentCore runtime with the Summary, Why this is an agent, and Found by 1 connector cards](../img/agent-registry/unmanaged-agent.png)
+
+| Card | What it shows |
+|---|---|
+| **Summary** | What the platform reports: the scope (such as the region, workspace, or project), framework, model, state, owner, labels, and when the agent was created on the platform and first and last found. For a code agent, the repository, branch, framework, language, and file. Agent instructions, prompts, tool definitions, source code, and secrets are never stored. |
+| **Why this is an agent** | The evidence: the platform API that listed the agent, or the code that matched. Click **Show listing details** (or **Show matched code**) to see the raw evidence. For a code agent that AI review confirmed, the card warns that AI review can make mistakes, so check the evidence. |
+| **What it uses** | The tools, MCP servers, skills, and other attributes the platform reports |
+| **Found by** | Each connector that found the agent, with its status: **Listed** or **Found** in the latest scan, or **Not in latest scan**. When several connectors find the same agent, it appears once. **Might be the same agent** lists agents on other connectors that may be the same agent. Click **Technical IDs** to see the platform ID (such as an ARN or resource ID) or the location in code, and other IDs such as the container image or execution role. Each ID has a copy button. |
+
+When no connector's latest scan finds the agent anymore, the page shows **No longer found**. The agent was deleted on the platform or removed from the code, or it is out of scope.
+
+### Delete Unmanaged Agents
+
+Delete an unmanaged agent that you do not want in the registry, such as a test agent. Agent Manager deletes the agent and its evidence. Nothing changes on the platform or in the repository, so a later scan lists the agent again if it is still there.
+
+- **One agent**: click the **Delete agent** icon on its row in the **Unmanaged** table. You can also click **Delete agent** under **Delete this agent** at the bottom of the agent's page. Then click **Delete**.
+- **Several agents**: in the **Unmanaged** table, select the agents' checkboxes, or select the checkbox in the header to select every agent on the page. Click **Delete (*N*)**, then click **Delete**.
+
+You can select only the agents on the current page, and only in the table view. A managed agent has no delete action here: delete it in its project.
+
+## Step 5: Manage an Unmanaged Agent
+
+Managing an unmanaged agent registers it in a project as an [externally-hosted agent](../concepts/internal-and-external-agent.mdx). The agent keeps running where it is, and nothing changes on its platform. Agent Manager gives it an agent identity. After you complete the next steps, it also gets observability and governed model access.
+
+1. Open the unmanaged agent's page.
+2. Click **Manage as external agent**.
+
+   For a code agent, click **Manage**, then select **Manage as external agent**.
+
+3. Under **Register the agent**, select the **Project** to register the agent in.
+4. Check the **Display name**, which needs at least 3 characters, and the **Name**. The name is used in URLs and cannot be changed later. It can have up to 25 lowercase letters, digits, and hyphens, and must start with a letter and end with a letter or digit.
+5. Optional: change the **Description (optional)** field. It is filled in with where the agent was discovered.
+6. Click **Manage**.
+
+![Manage as external agent page with the What managing it does, After you register, and Register the agent sections](../img/agent-registry/manage-as-external-agent.png)
+
+The page confirms that the agent is managed as an external agent in the project, and shows the next steps:
+
+1. **Set up the agent**: in the managed agent's **Setup Agent** panel, generate the agent API key. It is shown once. Where the agent runs, set `AMP_OTEL_ENDPOINT` and `AMP_AGENT_API_KEY` and start the agent with `amp-instrument`. See [Agent Manager Instrumentation Package](./amp-instrumentation.mdx).
+2. **Route model calls through Agent Manager**: add an LLM configuration to the agent with an organization LLM provider. Then point the agent at the endpoint URL and API key that the **Connect to LLM Provider** panel shows. See [Configure LLM Providers for an Agent](./configure-agent-llm-configuration.mdx).
+
+![Confirmation that the agent is managed as an external agent, with the Next steps and Open managed agent button](../img/agent-registry/manage-success.png)
+
+Click **Open managed agent** to open the new agent in its project, or click **Open the setup panel** to go straight to its setup. The unmanaged agent's page now shows the **Managed** label, and **Managed as** with the project and agent. The agent appears in the **Managed** view of the registry.
+
+### Deploy a Code Agent as a Platform-Hosted Agent
+
+A code agent can also run on Agent Manager instead of where it runs now. This option needs the `amp:agent:create` scope. It is available only when the GitHub source scans an organization or user account on `github.com`.
+
+1. Open the code agent's page and click **Manage**.
+2. Select **Deploy as platform-hosted agent**.
+3. Select the **Project**, then click **Continue**.
+
+   The **Create a Platform-Hosted Agent** form opens with values filled in from the code agent: the name, description, **GitHub Repository**, **Branch**, and **Project Path**. The build follows the agent's language. A Python or Ballerina agent gets that language's build, and an agent in any other language builds from a Dockerfile. To go back without creating the agent, click **Back to the found agent**.
+
+4. Check the values, and complete the remaining settings:
+    - For a private repository, select a **Git Secret (Optional)**.
+    - For a Python agent, check the **Start Command**. It is `python main.py` by default and is not taken from the code.
+    - For a Dockerfile build, check the **Dockerfile Path**.
+5. Click **Deploy**.
+
+Agent Manager builds the agent from its repository and runs it. After the agent is created, the unmanaged agent is linked to it and shows as **Managed**. **Deploy as platform-hosted agent** is offered only while the code agent is unmanaged.
+
+## Next Steps
+
+- [Shadow Agent Discovery](./shadow-agent-discovery.mdx): add sources and run scans to find unmanaged agents.
+- [Agent Manager Instrumentation Package](./amp-instrumentation.mdx): send traces from a newly managed externally-hosted agent.
+- [Configure LLM Providers for an Agent](./configure-agent-llm-configuration.mdx): route a managed agent's model calls through Agent Manager.

@@ -241,6 +241,30 @@ The tables below list every scope the platform defines, grouped by resource. The
 </details>
 
 <details>
+<summary><strong>Shadow Agent Discovery</strong></summary>
+
+| Scope | Grants |
+| --- | --- |
+| `amp:shadow-agent:read` | View Shadow Agent Discovery sources, scans, and the unmanaged agents they found |
+| `amp:shadow-agent:manage` | Add, edit, test, and delete sources; generate scan commands; run, cancel, delete, and clear scans; upload inventory files and scan results; and manage and delete unmanaged agents |
+| `amp:shadow-agent:publish` | Publish the results of a source code scan. The **Agent Manager Admin** role includes it, but the endpoint accepts only the token of a scan command, issued for that one scan, not a user's token. |
+
+See [Shadow Agent Discovery](../guides/shadow-agent-discovery.mdx).
+
+</details>
+
+<details>
+<summary><strong>Agent registry</strong></summary>
+
+| Scope | Grants |
+| --- | --- |
+| `amp:agent-registry:read` | View the Agent Registry: every agent in the organization, across all projects, with its governance. Needed in addition to `amp:agent:read`. |
+
+See [Agent Registry](../guides/agent-registry.mdx).
+
+</details>
+
+<details>
 <summary><strong>Observability</strong> (enforced by <code>agent-manager-observer</code>)</summary>
 
 | Scope | Grants |
@@ -340,6 +364,8 @@ Rather than grant scopes one at a time, AMP ships four predefined roles. Each bu
 | Evaluators | Full | View | Full | View |
 | Agents (lifecycle) | Full | Create, read, update, delete, build, act on non-production environments, suspend, manage tokens & API keys | Read, build, act on non-production environments, suspend, manage API keys | Read, build, act on all environments, suspend, manage API keys |
 | Monitors | Full | Create, read, update, delete, run, read scores | Create, read, update, delete, run, read scores | Create, read, update, delete, run, read scores |
+| Shadow Agent Discovery | Full | — | — | — |
+| Agent registry | View | — | — | — |
 | Observability | All reads | All reads | Traces, metrics | All reads |
 | Roles & groups | Full | — | — | — |
 | Agent identities | Full | View | — | Full |

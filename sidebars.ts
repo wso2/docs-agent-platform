@@ -70,15 +70,6 @@ const sidebars: SidebarsConfig = {
         'guides/register-an-external-a2a-agent',
         {
           type: 'category',
-          label: 'Agent Registry and Discovery',
-          collapsed: true,
-          items: [
-            'guides/shadow-agent-discovery',
-            'guides/agent-registry',
-          ],
-        },
-        {
-          type: 'category',
           label: 'Evaluation & Observability',
           collapsed: true,
           items: [

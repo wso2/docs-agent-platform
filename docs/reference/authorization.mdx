@@ -253,19 +253,6 @@ Project-level subscriptions use `amp:project:read` and `amp:project:update`. Age
 </details>
 
 <details>
-<summary><strong>Shadow Agent Discovery</strong></summary>
-
-| Scope | Grants |
-| --- | --- |
-| `amp:shadow-agent:read` | View Shadow Agent Discovery sources, scans, and the unmanaged agents they found |
-| `amp:shadow-agent:manage` | Add, edit, test, and delete sources, run, cancel, and delete scans, upload inventory files and scan results, and manage, hide, and delete unmanaged agents |
-| `amp:shadow-agent:publish` | Publish the results of a source code scan. The **Agent Manager Admin** role includes it, but the endpoint accepts only the short-lived token of a scan command, not a user's token. |
-
-See [Shadow Agent Discovery](../guides/shadow-agent-discovery.mdx) and [Agent Registry](../guides/agent-registry.mdx).
-
-</details>
-
-<details>
 <summary><strong>Observability</strong> (enforced by <code>agent-manager-observer</code>)</summary>
 
 | Scope | Grants |
@@ -366,7 +353,6 @@ Rather than grant scopes one at a time, AMP ships four predefined roles. Each bu
 | Agents (lifecycle) | Full | Create, read, update, delete, build, act on non-production environments, suspend, manage tokens & API keys | Read, build, act on non-production environments, suspend, manage API keys | Read, build, act on all environments, suspend, manage API keys |
 | Monitors | Full | Create, read, update, delete, run, read scores | Create, read, update, delete, run, read scores | Create, read, update, delete, run, read scores |
 | Organization Events | Full | No organization-level Events scopes | No organization-level Events scopes | No organization-level Events scopes |
-| Shadow Agent Discovery | Full | — | — | — |
 | Observability | All reads | All reads | Traces, metrics | All reads |
 | Roles & groups | Full | — | — | — |
 | Agent identities | Full | View | — | Full |

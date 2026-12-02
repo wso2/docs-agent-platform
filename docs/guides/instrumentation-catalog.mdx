@@ -152,7 +152,7 @@ Bundled-baseline entries can't be removed via Helm; they ship with the AMP relea
 
 ## The platform default
 
-`OTEL_DEFAULT_INSTRUMENTATION_VERSION` (chart value: `agentManagerService.config.otel.defaultInstrumentationVersion`) is the version pre-selected on the create-agent form when a user doesn't override it. It defaults to `0.5.0`.
+`OTEL_DEFAULT_INSTRUMENTATION_VERSION` (chart value: `agentManagerService.config.otel.defaultInstrumentationVersion`) is the version pre-selected on the create-agent form when a user doesn't override it. It defaults to `0.5.1`.
 
 This value has to exist in the effective catalog at startup. If it doesn't, the server exits with:
 
@@ -171,7 +171,7 @@ The catalog entry decides whether a version is *selectable*. It does not, on its
 1. Mirror `ghcr.io/wso2/amp-python-instrumentation-provider:<version>-python<X.Y>` into your registry, for every Python tag you intend to support. From a host that can reach both `ghcr.io` and your registry:
 
    ```bash
-   VERSION=0.5.0
+   VERSION=0.5.1
    MIRROR=registry.example.com/wso2-mirror/amp-python-instrumentation-provider
 
    for py in 3.10 3.11 3.12 3.13; do

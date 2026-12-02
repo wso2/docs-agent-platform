@@ -1,6 +1,6 @@
 ---
 title: Quick Start Guide
-description: Deploy a sample AI agent to Choreo Agent Management from GitHub, chat with it, and inspect the trace it produces.
+description: Deploy a sample AI agent to Choreo Agent Management from GitHub, connect it to OpenAI through an LLM service provider, chat with it, and inspect its trace.
 ---
 
 # Quick Start Guide
@@ -10,14 +10,16 @@ Choreo Agent Management deploys, governs, and observes AI agents at scale. You c
 This quick start guides you through the following tasks:
 
 - [Part 1: Sign In and Open Your Project](#part-1-sign-in-and-open-your-project)
-- [Part 2: Deploy the Sample Agent](#part-2-deploy-the-sample-agent)
-- [Part 3: Chat with the Agent](#part-3-chat-with-the-agent)
-- [Part 4: Inspect the Trace](#part-4-inspect-the-trace)
+- [Part 2: Add an LLM Service Provider](#part-2-add-an-llm-service-provider)
+- [Part 3: Deploy the Sample Agent](#part-3-deploy-the-sample-agent)
+- [Part 4: Chat with the Agent](#part-4-chat-with-the-agent)
+- [Part 5: Inspect the Trace](#part-5-inspect-the-trace)
 
 It's intended for developers who build AI agents and want to run one on Choreo Agent Management. It assumes that you have basic knowledge of the following:
 
 - AI agents and how they call large language models (LLMs)
 - [Projects](./concepts/project.mdx)
+- [LLM service providers](./concepts/llm-service-provider.mdx)
 - [Platform-hosted agents](./concepts/internal-and-external-agent.mdx)
 - [Traces](./concepts/observability.mdx)
 
@@ -28,7 +30,7 @@ You deploy the [`it-helpdesk-agent`](https://github.com/wso2/agent-manager/tree/
 Before running this quick start, make sure you have the following:
 
 - A Google or GitHub account to sign in with.
-- An OpenAI API key, which you create in your OpenAI account. The sample agent uses it to call the model.
+- An OpenAI API key, which you create in your OpenAI account. You store it in Choreo Agent Management, which uses it to call the model for your agent.
 
 ## Part 1: Sign In and Open Your Project
 
@@ -36,33 +38,52 @@ In this part, you sign in to the Console and open the project that holds your ag
 
 ### Step 1.1: Sign In to the Console
 
-In your browser, go to the [Choreo Agent Management Console](#) and sign in with your Google or GitHub account. 
+In your browser, go to the [Choreo Agent Management Console](#) and sign in with your Google or GitHub account.
 
 The Console opens. If you don't belong to an organization yet, it prompts you to create one.
 
 ### Step 1.2: Create an Organization
 
-If you already belong to an [organization](./concepts/organization.mdx), skip to [Part 2](#part-2-deploy-the-sample-agent).
+If you already belong to an [organization](./concepts/organization.mdx), skip to [Part 2](#part-2-add-an-llm-service-provider).
 
 Otherwise, enter a name for the organization and a handle. The handle is a short, URL-safe identifier of your organization. Then click __Create organization__.
 
 The Console opens inside the organization's __default__ project. You deploy the agent into this project.
 
-## Part 2: Deploy the Sample Agent
+## Part 2: Add an LLM Service Provider
 
-In this part, you create a platform-hosted agent from the sample's GitHub folder. Choreo Agent Management builds the agent, deploys it to your first environment, and adds tracing.
+In this part, you add OpenAI as an LLM service provider.
 
-### Step 2.1: Open the Add a New Agent Page
+### Step 2.1: Open the LLM Service Providers Page
 
-In the __default__ project, open the __Add a new agent__ page. If the project has no agents, the Console opens this page for you. Otherwise, in the navigation menu, click __Agents__, and then click __New agent__.
+1. Go to the organization view by clicking the organization name in the Console.
+2. In the navigation menu, under __Resources__, click __LLM service providers__.
+
+### Step 2.2: Add the OpenAI Provider
+
+To add OpenAI as the LLM service provider, follow these steps:
+
+1. Click __Add service provider__.
+2. Enter a name for the provider. The Console fills in the version and the context path for you.
+3. Select the OpenAI provider template.
+4. Enter your OpenAI API key as the credential.
+5. Click __Add provider__.
+
+## Part 3: Deploy the Sample Agent
+
+In this part, you create a platform-hosted agent from the sample's GitHub folder and connect it to your LLM service provider. Choreo Agent Management builds the agent, deploys it to your first environment, and adds tracing.
+
+### Step 3.1: Open the Add a New Agent Page
+
+Go back to the __default__ project, and open the __Add a new agent__ page. If the project has no agents, the Console opens this page for you. Otherwise, in the navigation menu, click __Agents__, and then click __New agent__.
 
 The page asks you to choose the type of agent to deploy.
 
-### Step 2.2: Select a Platform-Hosted Agent
+### Step 3.2: Select a Platform-Hosted Agent
 
 On the __Add a new agent__ page, select __Platform-hosted agent__, then select __Source code__ as the source type.
 
-### Step 2.3: Enter the Repository Details
+### Step 3.3: Enter the Repository Details
 
 On the same form, point the agent at the sample's folder in GitHub by entering the following details. The repository is public.
 
@@ -73,7 +94,7 @@ On the same form, point the agent at the sample's folder in GitHub by entering t
 | __Branch__ | `main` |
 | __Project path__ | `/samples/it-helpdesk-agent` |
 
-### Step 2.4: Configure the Python Build
+### Step 3.4: Configure the Python Build
 
 On the same form, configure the agent to build and run as a Python app with tracing turned on:
 
@@ -84,27 +105,30 @@ On the same form, configure the agent to build and run as a Python app with trac
 
 Auto instrumentation makes the agent send traces to Choreo Agent Management without any tracing code in the sample. Both the __Auto instrumentation__ toggle and the version are already set the way the sample needs.
 
-### Step 2.5: Select the Chat Agent Type
+### Step 3.5: Select the Chat Agent Type
 
 On the same form, for __Agent type__, select __Chat agent__. The sample serves the chat interface in the Console so you can talk to the agent.
 
-### Step 2.6: Add Your OpenAI API Key
+### Step 3.6: Connect the Agent to the LLM Service Provider
 
-On the same form, in __Environment variables__, add the following variable and mark it as a secret:
+To connect the agent to the LLM service provider, follow these steps:
 
-| Key | Value | Secret |
-|---|---|---|
-| `OPENAI_API_KEY` | Your OpenAI API key | Yes |
+1. On the same form, in __LLM providers__, click __Add LLM provider__.
+2. Select the OpenAI LLM service provider you added in [Part 2](#part-2-add-an-llm-service-provider).
+3. Name the environment variables for the provider's URL and API key:
+    - `LLM_PROVIDER_URL`
+    - `LLM_PROVIDER_KEY`.
+4. In __Environment variables__, add the variable `USE_LLM_PROVIDER` and set its value to `true`.
 
 Leave every other setting at its default.
 
-### Step 2.7: Deploy the Agent
+### Step 3.7: Deploy the Agent
 
 To create the agent and start the build, click __Create and deploy__.
 
 The build process starts and the Console opens the agent's overview page. The first build takes a few minutes. When the build completes, Choreo Agent Management deploys the agent to your first environment.
 
-### Step 2.8: Check the Deployment Status
+### Step 3.8: Check the Deployment Status
 
 On the agent's page, in the __Agent lifecycle__ section of the navigation menu, click __Deploy__.
 
@@ -112,17 +136,17 @@ When the agent is ready to receive messages, the card for your first environment
 
 ![Deploy page of the it-helpdesk agent, with the Development Environment card showing a deployment status of Deployed](./img/quick-start/deploy-tab-active-deployment.png)
 
-## Part 3: Chat with the Agent
+## Part 4: Chat with the Agent
 
 In this part, you send messages to the agent. You check that the agent follows a rule: verify the employee's identity before resetting a password.
 
-### Step 3.1: Open Try It
+### Step 4.1: Open Try It
 
 On the agent's page, in the __Agent lifecycle__ section of the navigation menu, click __Try it__.
 
 A chat window opens. Messages you send here go to your deployed agent.
 
-### Step 3.2: Request a Password Reset
+### Step 4.2: Request a Password Reset
 
 In the chat window, send the following message:
 
@@ -132,7 +156,7 @@ Hi, I forgot my password and need it reset.
 
 The agent asks you to verify your identity instead of resetting anything.
 
-### Step 3.3: Verify Your Identity
+### Step 4.3: Verify Your Identity
 
 In the same chat window, send the details of a test employee from the sample's mock data:
 
@@ -142,17 +166,17 @@ My email is alice.chen@acmecorp.com and my employee ID is E-1001.
 
 The agent verifies the employee's identity and continues with the password reset. The chat interface keeps the same session while the page stays open, so the agent remembers your earlier message.
 
-## Part 4: Inspect the Trace
+## Part 5: Inspect the Trace
 
 In this part, you open the trace for your last message. You see the steps the agent took to answer it and the messages it sent to the model.
 
-### Step 4.1: Open the Traces Page
+### Step 5.1: Open the Traces Page
 
 On the agent's page, in the __Observability__ section of the navigation menu, click __Traces__.
 
 The page lists the traces your agent has produced.
 
-### Step 4.2: Open the Latest Trace
+### Step 5.2: Open the Latest Trace
 
 In the list, click the most recent trace.
 
@@ -162,16 +186,16 @@ The trace shows the request as a tree of spans, one per operation, with the dura
 - `ChatOpenAI.chat`: a call to the model. Its details include the model name and the number of tokens the call used.
 - `execute_tool` followed by a tool name: a tool the agent executed. Its details include the tool's input and output.
 
-### Step 4.3: Find the Identity Check
+### Step 5.3: Find the Identity Check
 
 In the span tree, click the `execute_tool verify_identity` span.
 
 The span appears before the `execute_tool reset_password` span, so the agent checked the employee's identity before resetting the password. On the __Overview__ tab, the span shows what the tool received and returned:
 
-- __Input messages:__ the email address and employee ID you sent in [Step 3.3](#step-33-verify-your-identity).
+- __Input messages:__ the email address and employee ID you sent in [Step 4.3](#step-43-verify-your-identity).
 - __Output messages:__ Alice Chen's employee record, with `verified` set to `true`.
 
-### Step 4.4: See What the Agent Sent to the Model
+### Step 5.4: See What the Agent Sent to the Model
 
 To see the messages behind the first model call, click the first `ChatOpenAI.chat` span in the tree.
 
@@ -180,19 +204,21 @@ On the __Overview__ tab, the __Input messages__ section lists what the agent sen
 - __System:__ the agent's instructions. Its `IDENTITY FIRST` rule tells the agent to verify the employee's identity before a password reset.
 - __User__ and __Assistant:__ your first message and the agent's reply, followed by your second message.
 
-The agent sends the conversation so far with every model call. That's how it remembered your first message in [Step 3.3](#step-33-verify-your-identity).
+The agent sends the conversation so far with every model call. That's how it remembered your first message in [Step 4.3](#step-43-verify-your-identity).
 
 ## Next Steps
 
 After completing this quick start, continue with the tutorial series. It builds on the same agent and adds governance one layer at a time:
 
-- [Add guardrails to your agent](./tutorials/govern-the-model.mdx): route the agent's model calls through a gateway that enforces guardrails and rate limits.
+- [Add guardrails to your agent](./tutorials/govern-the-model.mdx): add guardrails and rate limits to the agent's model calls.
 - [Connect your agent to real tools](./tutorials/give-the-agent-real-tools.mdx): give the agent a governed Model Context Protocol (MCP) server and limit which tools it can call.
 - [Monitor Your Agent](./tutorials/observe-first-agent.mdx): score the agent's behavior automatically with evaluators.
-- [Ship the agent to Production](./tutorials/promote-your-agent.mdx): promote the agent through environments. 
+- [Ship the agent to Production](./tutorials/promote-your-agent.mdx): promote the agent through environments.
 
 ## See Also
 
+- [Register an LLM Service Provider](./guides/register-llm-service-provider.mdx): set up access control, rate limits, and guardrails on a provider.
+- [Configure LLM Providers for an Agent](./guides/configure-agent-llm-configuration.mdx): connect an agent to more than one provider, or change its provider.
 - [Secure Agent Endpoints with API Keys](./guides/secure-agent-endpoints-with-api-keys.mdx): call your agent from outside the Console.
 - [AMP Instrumentation](./guides/amp-instrumentation.mdx): trace an agent that runs on your own infrastructure.
 - [Observability](./concepts/observability.mdx): how Choreo Agent Management collects and shows traces.

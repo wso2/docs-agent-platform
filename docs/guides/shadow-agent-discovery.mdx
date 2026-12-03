@@ -117,7 +117,7 @@ A scan reads each agent's ID, name, model, creation and archive time, tool types
 Shadow Agent Discovery lists three kinds of agent in each AWS region you add:
 
 - [Amazon Bedrock AgentCore](https://docs.aws.amazon.com/bedrock-agentcore-control/latest/APIReference/API_ListAgentRuntimes.html) runtimes. A runtime that hosts an MCP server is not an agent and is left out.
-- Agent records in the AWS Agent Registry. A record that describes a runtime the scan found is merged into that runtime.
+- Agents recorded in the AWS Agent Registry. Each record of the agent type is listed as an agent. Other records, such as MCP servers, are left out. If a record was created from an AgentCore runtime that the scan also found, both describe the same agent, so it is listed once, as that runtime.
 - Classic [Amazon Bedrock agents](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_ListAgents.html) and their action groups.
 
 Prepare an [access key](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html) for an IAM user with the following read-only policy. Every action in it is a read or list action. There is no AWS managed read-only policy for AgentCore, and `AmazonBedrockReadOnly` and `AgentRegistryReadOnlyAccess` each cover only part of the policy.

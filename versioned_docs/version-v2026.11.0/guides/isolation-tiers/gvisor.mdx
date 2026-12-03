@@ -178,13 +178,15 @@ RKE2 bundles its own containerd. There is no standalone `containerd` binary or s
     sudo systemctl restart rke2-agent
     ```
 
+    If the node already has a `config.toml.tmpl` with other settings, move those settings into `config-v3.toml.tmpl` before you restart: RKE2 uses the v3 template when it exists, so settings left in `config.toml.tmpl` stop applying.
+
     To check which containerd the node runs, use `/var/lib/rancher/rke2/bin/containerd --version`. On an older RKE2 release that still bundles containerd 1.7, write the block to `config.toml.tmpl` under `[plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runsc]` instead. Do not use `config.toml.tmpl` on containerd 2.x: RKE2 then renders a `version = 2` config instead of its default `version = 3` one.
 
 :::warning Rewrite, never append
 The template must contain `{{ template "base" . }}` exactly once. If the file already exists, merge your runtime block into it and rewrite the whole file (`tee`/`cat >`); appending a second copy of the template line produces an invalid containerd config, and the node's kubelet will not come back after the restart. Recovery then requires SSH/console access to the node — `kubectl` cannot reach it.
 :::
 
-The same pattern applies to k3s nodes at `/var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.tmpl` (or `config.toml.tmpl` with the `io.containerd.grpc.v1.cri` table on containerd 1.7; restart `k3s-agent`), which the local-development script below handles automatically.
+The same pattern applies to k3s nodes at `/var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.tmpl` (or `config.toml.tmpl` with the `io.containerd.grpc.v1.cri` table on containerd 1.7; restart `k3s-agent`). The local-development script below still writes `config.toml.tmpl` with the `io.containerd.grpc.v1.cri` table, so on a k3s node with containerd 2.x it switches containerd to a `version = 2` config.
 
 </details>
 

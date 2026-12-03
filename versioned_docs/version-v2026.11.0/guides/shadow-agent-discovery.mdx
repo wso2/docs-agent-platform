@@ -26,10 +26,10 @@ Agent Manager stores only agent metadata, such as names, models, tool names, and
 
 - The **Agent Manager Admin** role. It is the only predefined role that can use Shadow Agent Discovery. See [Authorization](../reference/authorization.mdx).
 - For each AI platform you add:
-    - A read-only credential. [Step 2](#step-2-add-a-source) describes what to create for each platform.
+    - A read-only credential. [Step 2](#step-2-add-an-ai-platform-source) describes what to create for each platform.
     - Network access from Agent Manager to the platform's API. By default, Agent Manager connects only to public `https://` addresses, and it does not send requests through a proxy, even when `HTTPS_PROXY` is set.
     - If your organization reaches the platform through its own gateway or proxy instead, two changes are needed:
-        1. When you add the source, change its endpoints to your gateway's address. See [Step 2](#step-2-add-a-source).
+        1. When you add the source, change its endpoints to your gateway's address. See [Step 2](#step-2-add-an-ai-platform-source).
         2. An operator sets the Helm value `agentManagerService.config.shadowAgents.allowPrivateEndpoints: true` in the `wso2-agent-manager` chart. This lets Agent Manager connect to private addresses and to `http://` addresses. It is `false` by default.
 - For GitHub:
     - Source code scans turned on. They are on by default. To turn them off, an operator sets the Helm value `agentManagerService.config.shadowRunner.enabled: false`. While they are off, you can add a GitHub source, but you cannot get a scan command.
@@ -56,18 +56,20 @@ Before your first scan, the **Overview** tab guides you through adding a source 
 
 ![Sources tab with the AI platforms tab open, listing five connectors with their last test](../img/shadow-agent-discovery/sources.png)
 
-## Step 2: Add a Source
+## Step 2: Add an AI Platform Source
+
+This step adds an AI platform. To find agents in source code, see [Step 5](#step-5-find-agents-in-source-code). To upload your own list of agents, see [Step 6](#step-6-upload-your-own-agent-inventory).
 
 1. On the **Sources** tab, click **Add source**.
-2. Under **Choose where to discover agents**, click the platform or source type.
+2. Under **Choose where to discover agents**, click the platform.
 
    ![Add a source page with the AI platforms, Source code repositories, and Bring your own inventory groups](../img/shadow-agent-discovery/add-source.png)
 
-   The form of that source opens. To select another source, click **Back to Add a source**.
+   The platform's form opens. To select another platform, click **Back to Add a source**.
 
-3. Check the **Name** of the source. It is filled in, such as **OpenAI connector** or **My agent inventory**, and can be up to 100 characters. Names must be unique in the organization, regardless of case.
+3. Check the **Name** of the source. It is filled in, such as **OpenAI connector**, and can be up to 100 characters. Names must be unique in the organization, regardless of case.
 4. Enter the credential and settings for the platform, as described in the sections below.
-5. Click **Add source**. For GitHub, click **Add source and get command**. For an inventory, the button reads **Add source and upload** once you select a file.
+5. Click **Add source**.
 
 An organization can have up to 50 sources.
 
@@ -252,39 +254,6 @@ A scan does not read:
 - Tool schemas and arguments.
 - Threads, messages, and runs.
 
-### GitHub
-
-A GitHub source finds agents in the code of the repositories of a GitHub organization or user account. The scan runs on your machine, so Agent Manager never receives your GitHub token or your code.
-
-To scan private repositories, create a [GitHub token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) with read-only access to them.
-
-Fill in the form:
-
-1. Enter the **Organization or user account**.
-2. Enter the **Repositories** to scan and press **Enter** after each one, or select **Scan every repository**.
-3. Keep **Include private repositories** selected to also scan private repositories, or clear it to scan only public ones. With it selected, the scan command asks for a read-only GitHub token when it runs.
-4. Keep **Also read CI pipeline definitions** selected to also read the GitHub Actions workflows in `.github/workflows`.
-5. For GitHub Enterprise Server, open **Self-hosted server** and set **GitHub API URL** to your server's API address, such as `https://HOST/api/v3`. For GitHub Enterprise Cloud with data residency, use `https://api.SUBDOMAIN.ghe.com`.
-6. Next to the form, under **Scan command**, select the options for the command. Both are off by default.
-    - **AI-enhanced detection**: your LLM checks the matches that the detection rules cannot prove. The command asks for your LLM settings and API key.
-    - **Upload results directly**: when the scan ends, the command asks to upload the results with a token that is valid for one hour. Without it, the command saves a results file that you upload in the Console.
-7. Click **Add source and get command**.
-8. Copy the command with its copy button, then click **Done**. The command is shown only once.
-
-![GitHub source form with one repository and the Scan command panel](../img/shadow-agent-discovery/github-form.png)
-
-To run the command, see [Step 5](#step-5-scan-source-code-repositories).
-
-### Bring Your Own Inventory
-
-An inventory source adds agents from a file you upload. Use it for agents that no connector can find. For example, if you find agents with your own analysis, such as of Kubernetes workloads, network logs, or other systems, run that analysis on your side, save the agents it finds in a file, and upload the file here. You can also upload agents that you track in a spreadsheet. See [Step 6](#step-6-upload-an-inventory-file) for the format.
-
-1. Select the **JSON**, **CSV**, or **Excel** tab. Click **Download template** for a file with every column of the format and two example agents.
-2. Drop your file on the upload area, or click the area to select the file.
-3. Click **Add source and upload**.
-
-The result of the upload appears on the page, as described in [Step 6](#step-6-upload-an-inventory-file).
-
 ## Step 3: Test a Connector
 
 Test a connector to check that its credential can read every agent listing before you scan.
@@ -342,24 +311,37 @@ Click **Show *N* steps** on a connector to see each API call, the number of item
 
 Below the progress, the scan page lists the agents the scan found, including any that later scans no longer find. Search them by name, platform ID, or scope, or filter them by **Unmanaged** or **Managed** and by source. Click an agent to open its page in the [Agent Registry](./agent-registry.mdx#step-4-view-an-unmanaged-agent).
 
-## Step 5: Scan Source Code Repositories
+## Step 5: Find Agents in Source Code
 
-A GitHub scan runs on your own machine, as a `docker run` command. It downloads each repository, finds the agents in it, and deletes the code before it moves to the next repository.
+A GitHub source finds agents in the code of the repositories of a GitHub organization or user account. You add the source in the Console, then run a scan command on your own machine with Docker. The command downloads each repository, finds the agents in it, and deletes the code before it moves to the next repository. Agent Manager never receives your code or your GitHub token.
 
-### Get the Command
+### Add the GitHub Source
 
-You get a command when you add a GitHub source. To get a new one later:
+1. To scan private repositories, create a [GitHub token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) with read-only access to them. The command asks for it when it runs.
+2. On the **Sources** tab, click **Add source**, then click **GitHub** under **Source code repositories**.
+3. Enter the **Organization or user account**.
+4. Enter the **Repositories** to scan and press **Enter** after each one, or select **Scan every repository**.
+5. Check what to scan:
+    - **Include private repositories** is selected by default. Clear it to scan only public repositories.
+    - **Also read CI pipeline definitions** is selected by default. It also reads the GitHub Actions workflows in `.github/workflows`.
+    - For GitHub Enterprise, open **Self-hosted server** and set **GitHub API URL**: `https://HOST/api/v3` for GitHub Enterprise Server, or `https://api.SUBDOMAIN.ghe.com` for GitHub Enterprise Cloud with data residency.
+6. Under **Scan command**, next to the form, turn on the options you need. Both are off by default.
+    - **AI-enhanced detection**: your own LLM checks the matches that the detection rules cannot prove.
+    - **Upload results directly**: the command uploads its results to Agent Manager when it ends. Without it, you upload the results file in the Console.
+7. Click **Add source and get command**.
 
-1. On the **Sources** tab, open the **Source code** tab.
-2. Click the **Generate command** icon on the source's row.
-3. Turn on **AI-enhanced detection** or **Upload results directly** if you need them.
-4. Click **Generate**, then copy the command with its copy button.
+![GitHub source form with one repository and the Scan command panel](../img/shadow-agent-discovery/github-form.png)
 
-![Generate scan command dialog with a command that uploads its results](../img/shadow-agent-discovery/github-scan-command.png)
+### Copy the Command
 
-Each command starts a new scan, which shows as **Waiting for results** on the **Scans** tab until you upload its results.
+The command appears under **Scan command**.
 
-With **Upload results directly**, the command holds a scan token that the Console shows as dots (`••••••••`). Use the copy button, because a command that you select and copy by hand has only the dots. The token is valid for one hour. If the browser does not allow the copy, the Console shows the full command so that you can copy it by hand.
+1. Copy the command with its copy button.
+2. Click **Done**. The command is not shown again.
+
+The source now has a scan that shows **Waiting for results** on the **Scans** tab until you upload its results.
+
+With **Upload results directly**, the command holds a scan token that is valid for one hour. The Console shows the token as dots (`••••••••`), so a command that you select and copy by hand cannot run. If the browser does not allow the copy, the Console shows the full command so that you can copy it by hand.
 
 If an operator moved the scanner image to another registry, the Console names that registry. Sign in to it with `docker login <registry>` on the machine that runs the command first.
 
@@ -391,17 +373,32 @@ Otherwise, or if the upload fails or the token has expired, upload the file in t
 
 Upload the file to the scan whose ID is in its name. A scan accepts results only once.
 
-The scan then shows **Succeeded**, **Partly failed** if some repositories could not be listed or scanned, or **Failed** if no repository could be scanned. Repositories that could not be scanned keep the agents found earlier. The command finds agents built with common agent frameworks in Python, TypeScript and JavaScript, C#, and Ballerina, and skips test code. An agent that only your LLM confirmed shows an **AI** label, so check its evidence before you act on it.
+### Check the Results
 
-## Step 6: Upload an Inventory File
+On the **Scans** tab, click **View scan** on the scan's row. The scan shows **Succeeded**, **Partly failed** if some repositories could not be listed or scanned, or **Failed** if no repository could be scanned. Click **Show *N* scanned repositories** to see each repository. Repositories that could not be scanned keep the agents found earlier.
 
-You upload the first file when you add an inventory source in [Step 2](#bring-your-own-inventory). To upload a new file later:
+The agents found appear as unmanaged agents in the [Agent Registry](./agent-registry.mdx). The command finds agents built with common agent frameworks in Python, TypeScript and JavaScript, C#, and Ballerina, and skips test code. An agent that only your LLM confirmed shows an **AI** label, so check its evidence before you act on it.
 
-1. On the **Sources** tab, open the **Inventory** tab.
-2. Click the **Upload file** icon on the inventory source's row.
-3. Select the file, then click **Upload**.
+### Scan Again
 
-Each upload replaces the agents of the source. Agents that are not in the new file are marked as no longer found.
+Each command runs one scan. To scan the repositories again, get a new command:
+
+1. On the **Sources** tab, open the **Source code** tab.
+2. Click the **Generate command** icon on the source's row.
+3. Turn on **AI-enhanced detection** or **Upload results directly** if you need them.
+4. Click **Generate**, and copy the command with its copy button.
+
+![Generate scan command dialog with a command that uploads its results](../img/shadow-agent-discovery/github-scan-command.png)
+
+Then run the command and upload its results, as above. Editing the source and clicking **Save and get command** also gives a new command.
+
+## Step 6: Upload Your Own Agent Inventory
+
+An inventory source adds agents from a file you upload. Use it for agents that no connector can find. For example, if you find agents with your own analysis, such as of Kubernetes workloads, network logs, or other systems, run that analysis on your side, save the agents it finds in a file, and upload the file here. You can also upload agents that you track in a spreadsheet.
+
+### Prepare the File
+
+List your agents in a JSON, CSV, or Excel file. To start from an example, click **Download template** on the inventory form in the next section. The template has every column of the format and two example agents.
 
 The file can be:
 
@@ -459,16 +456,38 @@ hr-onboarding-bot,HR onboarding assistant,Answers new-hire questions.,LangGraph,
 </TabItem>
 </Tabs>
 
-![Bring your own inventory form with the CSV tab selected, the upload area, and the column reference](../img/shadow-agent-discovery/inventory-form.png)
-
 A file can be up to 5 MB and list up to 5,000 agents. Column names are matched without regard to case, spaces, hyphens, or underscores. Other columns are ignored.
 
-After the upload, the dialog shows how many agents were saved, and any rows that were left out or saved with a warning. Click **Show details** to see the problem in each row.
+### Add the Inventory Source
+
+1. On the **Sources** tab, click **Add source**, then click **Bring your own inventory**.
+2. Check the **Name** of the source, such as **My agent inventory**.
+3. Select the **JSON**, **CSV**, or **Excel** tab for your file type.
+4. Drop your file on the upload area, or click the area to select the file.
+5. Click **Add source and upload**.
+
+![Bring your own inventory form with the CSV tab selected, the upload area, and the column reference](../img/shadow-agent-discovery/inventory-form.png)
+
+### Check the Upload Result
+
+After the upload, the page shows how many agents were saved, and any rows that were left out or saved with a warning. Click **Show details** to see the problem in each row.
 
 - A row without an `id` or a `name`, or with an `id` that is used twice or is over 256 characters, is left out.
 - A value that cannot be read, such as a `createdAt` that is not a date, is left out, and the rest of the row is saved.
 
 ![Upload file dialog with the result: three agents saved, one row left out, and one row saved with a warning](../img/shadow-agent-discovery/inventory-upload-result.png)
+
+Click **View agents** to see the agents in the Agent Registry.
+
+### Upload a New File
+
+To update your inventory, upload a new file:
+
+1. On the **Sources** tab, open the **Inventory** tab.
+2. Click the **Upload file** icon on the inventory source's row.
+3. Select the file, then click **Upload**.
+
+Each upload replaces the agents of the source. Agents that are not in the new file are marked as no longer found.
 
 ## Manage Sources and Scans
 

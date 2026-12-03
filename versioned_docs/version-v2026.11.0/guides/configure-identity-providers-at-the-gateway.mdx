@@ -85,7 +85,7 @@ authentication.
 :::warning Gateways outside the `<org>-<env>` namespace
 The command looks for the gateway's Helm release in the namespace `<org>-<env>`. An [On Your Environment](./on-your-environment.mdx) install puts the default environment's gateway in `${DATA_PLANE_NS}` instead, and `add-environment.sh` does the same for any environment created with `GATEWAY_NAMESPACE` set. For those gateways the command stops with `UPGRADE FAILED: "api-platform-<org>-<env>" has no deployed releases` before it changes anything.
 
-Find the gateway's namespace in the `NAMESPACE` column of:
+Find the gateway's namespace in the `NAMESPACE` column of the command below. Replace `<org>` and `<env>` with your organization and environment names first; for the default environment of the `default` organization, the filter is `'^api-platform-default-default$'`.
 
 ```bash
 helm list -A --filter '^api-platform-<org>-<env>$'

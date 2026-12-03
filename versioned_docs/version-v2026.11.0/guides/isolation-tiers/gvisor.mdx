@@ -166,23 +166,25 @@ RKE2 bundles its own containerd. There is no standalone `containerd` binary or s
 
     This places `runsc`, `containerd-shim-runsc-v1`, and `gvisor-bin/` in `/usr/local/bin`.
 
-2. Register the runtime through RKE2's containerd template, then restart RKE2:
+2. Register the runtime through RKE2's containerd template, then restart RKE2. RKE2 releases that bundle containerd 2.x read `config-v3.toml.tmpl`, and the runtime goes under the `io.containerd.cri.v1.runtime` table:
 
     ```bash
-    sudo tee /var/lib/rancher/rke2/agent/etc/containerd/config.toml.tmpl > /dev/null <<'EOF'
+    sudo tee /var/lib/rancher/rke2/agent/etc/containerd/config-v3.toml.tmpl > /dev/null <<'EOF'
     {{ template "base" . }}
 
-    [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runsc]
+    [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc]
       runtime_type = "io.containerd.runsc.v1"
     EOF
     sudo systemctl restart rke2-agent
     ```
 
+    To check which containerd the node runs, use `/var/lib/rancher/rke2/bin/containerd --version`. On an older RKE2 release that still bundles containerd 1.7, write the block to `config.toml.tmpl` under `[plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runsc]` instead. Do not use `config.toml.tmpl` on containerd 2.x: RKE2 then renders a `version = 2` config instead of its default `version = 3` one.
+
 :::warning Rewrite, never append
 The template must contain `{{ template "base" . }}` exactly once. If the file already exists, merge your runtime block into it and rewrite the whole file (`tee`/`cat >`); appending a second copy of the template line produces an invalid containerd config, and the node's kubelet will not come back after the restart. Recovery then requires SSH/console access to the node — `kubectl` cannot reach it.
 :::
 
-The same pattern applies to k3s nodes at `/var/lib/rancher/k3s/agent/etc/containerd/config.toml.tmpl` (restart `k3s-agent`), which the local-development script below handles automatically.
+The same pattern applies to k3s nodes at `/var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.tmpl` (or `config.toml.tmpl` with the `io.containerd.grpc.v1.cri` table on containerd 1.7; restart `k3s-agent`), which the local-development script below handles automatically.
 
 </details>
 

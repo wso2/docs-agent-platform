@@ -423,6 +423,7 @@ Do not mark the upgrade complete because Helm reported success.
 | An agent's LLM calls return `401` through an LLM proxy created after the upgrade | The new LLM proxy expects the API key header set in its LLM Service Provider, and the agent sends `API-Key`. Send the header that the agent's LLM configuration shows in the Console. |
 | WSO2 Subscription: pods report `ImagePullBackOff` | The pod's namespace lacks `wso2-registry-credentials` (Agent Manager images) or `wso2-gateway-registry-credentials` (gateway images). Create it as in Step 1. For agent workloads, check the node's registry credentials (see Prerequisites). |
 | WSO2 Subscription: an APIGateway stays `Programmed=False` and the operator cannot pull the gateway chart | The operator namespace lacks `wso2-gateway-registry-credentials`, or the Secret has no `username` and `password` keys. Recreate it as in Step 1. |
+| Agent calls return `401` with `Valid API key required` for existing keys after Agent Manager restarted, and the gateway was not redeployed afterwards | The gateway controller dropped the keys from memory when it reconnected to Agent Manager. They are still in its database. Restart the controller, which loads them again: `kubectl --context "$GATEWAY_CONTEXT" rollout restart -n "$GW_NS" "$GWC"`. |
 | OpenChoreo calls return empty lists or `403` | The plane upgrade reverted the `client_id` entitlement patch. Re-apply it as described in [Upgrade platform dependencies](./platform-dependencies.mdx). |
 
 ## Recovery to v1.0.0

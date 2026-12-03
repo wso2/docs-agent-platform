@@ -39,6 +39,22 @@ WSO2 publishes the 0.0.0-dev release to the registry, followed by updates to it.
 Helm treats an update such as `0.0.0-dev-u2` as a pre-release of `0.0.0-dev`, so it ranks every update below the release. `helm install` and `helm upgrade` without `--version`, and version ranges in tools such as Argo CD or Flux, therefore resolve to `0.0.0-dev` and never to an update. Pass the exact version every time.
 :::
 
+:::warning Restart the gateway controllers after an update
+When Agent Manager restarts, the controller of a running API Platform gateway 2026.10.0 can drop the agents' API keys from memory as it reconnects. Every agent call through that gateway then returns `401` with `Valid API key required`, although the keys are still in the controller's database. A restart loads them again. Until a gateway release fixes this, restart every gateway controller after each `helm upgrade` of Agent Manager, including a move to a newer update:
+
+```bash
+kubectl get deploy -A --no-headers \
+    -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name \
+  | awk '$2 ~ /gateway-controller$/' \
+  | while read -r ns name; do
+      kubectl rollout restart -n "$ns" deployment "$name"
+      kubectl rollout status -n "$ns" deployment "$name" --timeout=300s
+    done
+```
+
+In a multi-cluster installation, run it against the cluster that runs your gateways, with `kubectl --context`.
+:::
+
 ## List the Published Versions
 
 To see which versions are published, list the tags of the `wso2-agent-manager` chart with [ORAS](https://oras.land/). Helm cannot list the versions of a chart in an OCI registry, and `helm list` shows only the version installed in your cluster.
@@ -183,3 +199,7 @@ Check the pod's events with `kubectl describe pod`. The usual causes are:
 - The `wso2-registry-credentials` secret is missing from that pod's namespace.
 - The secret was created for a registry host other than `registry.wso2.com`.
 - The username was not quoted when the secret or credentials file was created, so the shell expanded its `$`.
+
+### Agents Return 401 With Valid API Keys After an Update
+
+Agent calls through a gateway return `401` with `Valid API key required` for API keys that worked before Agent Manager was upgraded or restarted, and the gateway controller log shows `API key not found in database for upsert event`. The controller dropped the keys from memory when it reconnected to Agent Manager. Restart the gateway controllers as described in [What Changes From the Community Install](#what-changes-from-the-community-install), then call the agent again.

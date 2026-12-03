@@ -52,6 +52,22 @@ WSO2 publishes the 2026.11.0 release to the registry, followed by updates to it.
 Helm treats an update such as `2026.11.0-u2` as a pre-release of `2026.11.0`, so it ranks every update below the release. `helm install` and `helm upgrade` without `--version`, and version ranges in tools such as Argo CD or Flux, therefore resolve to `2026.11.0` and never to an update. Pass the exact version every time.
 :::
 
+:::warning Restart the gateway controllers after an update
+When Agent Manager restarts, the controller of a running API Platform gateway 2026.10.0 can drop the agents' API keys from memory as it reconnects. Every agent call through that gateway then returns `401` with `Valid API key required`, although the keys are still in the controller's database. A restart loads them again. Until a gateway release fixes this, restart every gateway controller after each `helm upgrade` of Agent Manager, including a move to a newer update:
+
+```bash
+kubectl get deploy -A --no-headers \
+    -o custom-columns=NS:.metadata.namespace,NAME:.metadata.name \
+  | awk '$2 ~ /gateway-controller$/' \
+  | while read -r ns name; do
+      kubectl rollout restart -n "$ns" deployment "$name"
+      kubectl rollout status -n "$ns" deployment "$name" --timeout=300s
+    done
+```
+
+In a multi-cluster installation, run it against the cluster that runs your gateways, with `kubectl --context`.
+:::
+
 ## List the Published Versions
 
 To see which versions are published, list the tags of the `wso2-agent-manager` chart with [ORAS](https://oras.land/). Helm cannot list the versions of a chart in an OCI registry, and `helm list` shows only the version installed in your cluster.
@@ -216,3 +232,7 @@ Check the pod's events with `kubectl describe pod`. The usual causes are:
 ### Gateway Pods Stay in ImagePullBackOff, or the Gateway Never Installs
 
 The gateway pulls with `wso2-gateway-registry-credentials`, not `wso2-registry-credentials`. Check that the secret exists in `openchoreo-data-plane` and in the namespace of each environment you added, and that it carries `username` and `password` keys as well as `.dockerconfigjson`: the gateway operator reads the plain keys to pull the gateway chart. On an evaluation, also check that `GATEWAY_REGISTRY` names `wso2-agent-manager-evaluations` in a guided install. The one-command installer and the Console's environment command set it automatically.
+
+### Agents Return 401 With Valid API Keys After an Update
+
+Agent calls through a gateway return `401` with `Valid API key required` for API keys that worked before Agent Manager was upgraded or restarted, and the gateway controller log shows `API key not found in database for upsert event`. The controller dropped the keys from memory when it reconnected to Agent Manager. Restart the gateway controllers as described in [Where the Release Comes From](#where-the-release-comes-from), then call the agent again.

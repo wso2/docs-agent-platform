@@ -151,7 +151,18 @@ You can select only the agents on the current page, and only in the table view. 
 
 ## Step 5: Manage an Unmanaged Agent
 
-Managing an unmanaged agent registers it in a project as an [externally-hosted agent](../concepts/internal-and-external-agent.mdx). The agent keeps running where it is, and nothing changes on its platform. Agent Manager gives it an agent identity. After you complete the next steps, it also gets observability and governed model access.
+You can bring an unmanaged agent under management in two ways:
+
+| Option | What happens | Available for |
+|---|---|---|
+| [Manage as an external agent](#manage-as-an-external-agent) | The agent keeps running where it is. Agent Manager registers it in a project as an [externally-hosted agent](../concepts/internal-and-external-agent.mdx). | Every unmanaged agent |
+| [Deploy as a platform-hosted agent](#deploy-as-a-platform-hosted-agent) | Agent Manager builds the agent from its GitHub repository and runs it in a project. | Code agents from a GitHub source on `github.com`. Needs the `amp:agent:create` scope. |
+
+Either way, the agent then moves to the **Managed** view.
+
+### Manage as an External Agent
+
+The agent keeps running where it is, and nothing changes on its platform. Agent Manager gives it an agent identity. After you complete the next steps, it also gets observability and governed model access.
 
 1. Open the unmanaged agent's page.
 2. Click **Manage as external agent**.
@@ -174,9 +185,9 @@ The page confirms that the agent is managed as an external agent in the project,
 
 Click **Open managed agent** to open the new agent in its project, or click **Open the setup panel** to go straight to its setup. The unmanaged agent's page now shows the **Managed** label, and **Managed as** with the project and agent. The agent appears in the **Managed** view of the registry.
 
-### Deploy a Code Agent as a Platform-Hosted Agent
+### Deploy as a Platform-Hosted Agent
 
-A code agent can also run on Agent Manager instead of where it runs now. This option needs the `amp:agent:create` scope. It is available only when the GitHub source scans an organization or user account on `github.com`.
+Agent Manager builds the code agent from its GitHub repository and runs it, instead of where it runs now. This option needs the `amp:agent:create` scope, and a GitHub source that scans an organization or user account on `github.com`.
 
 1. Open the code agent's page and click **Manage**.
 2. Select **Deploy as platform-hosted agent**.
@@ -190,7 +201,7 @@ A code agent can also run on Agent Manager instead of where it runs now. This op
     - For a Dockerfile build, check the **Dockerfile Path**.
 5. Click **Create and deploy**.
 
-Agent Manager builds the agent from its repository and runs it. After the agent is created, the unmanaged agent is linked to it and shows as **Managed**. **Deploy as platform-hosted agent** is offered only while the code agent is unmanaged.
+Agent Manager builds the agent from its repository and runs it. After the agent is created, the unmanaged agent is linked to it and shows as **Managed**.
 
 ## Next Steps
 

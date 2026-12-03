@@ -354,7 +354,6 @@ With **Upload results directly**, the command holds a scan token that is valid f
 
 When the scan ends, the command shows the agents it found and saves them in a `results-<scan-id>.json` file in the same folder.
 
-- **Run it without a terminal**, such as in CI: remove `-it` from `docker run`, add `--yes` after `scan`, and pass each value with `-e`, such as `-e GITHUB_TOKEN`. The LLM settings are `AMP_LLM_PROVIDER`, `AMP_LLM_URL`, `AMP_LLM_MODEL`, and `AMP_LLM_API_KEY`.
 - **Scan many repositories**: without a GitHub token, GitHub allows about 25 repositories an hour. Pass a token to scan more, even for public repositories.
 - **Limit AI checks**: with AI-enhanced detection, a scan sends up to 1,000 requests to your LLM. To change this, add `--max-ai-checks <n>` after `scan`, with a number from 1 to 10,000.
 

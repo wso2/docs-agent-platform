@@ -277,13 +277,13 @@ To run the command, see [Step 5](#step-5-scan-source-code-repositories).
 
 ### Bring Your Own Inventory
 
-An inventory source adds agents from a file you upload. Use it for agents that no connector can find. For example, if you find agents with your own analysis, such as of Kubernetes workloads, network logs, or other systems, run that analysis on your side, save the agents it finds in a file, and upload the file here. You can also upload agents that you track in a spreadsheet. See [Upload an Inventory File](#upload-an-inventory-file) for the format.
+An inventory source adds agents from a file you upload. Use it for agents that no connector can find. For example, if you find agents with your own analysis, such as of Kubernetes workloads, network logs, or other systems, run that analysis on your side, save the agents it finds in a file, and upload the file here. You can also upload agents that you track in a spreadsheet. See [Step 6](#step-6-upload-an-inventory-file) for the format.
 
 1. Select the **JSON**, **CSV**, or **Excel** tab. Click **Download template** for a file with every column of the format and two example agents.
 2. Drop your file on the upload area, or click the area to select the file.
 3. Click **Add source and upload**.
 
-The result of the upload appears on the page, as described in [Upload an Inventory File](#upload-an-inventory-file).
+The result of the upload appears on the page, as described in [Step 6](#step-6-upload-an-inventory-file).
 
 ## Step 3: Test a Connector
 
@@ -344,76 +344,64 @@ Below the progress, the scan page lists the agents the scan found, including any
 
 ## Step 5: Scan Source Code Repositories
 
-A GitHub scan runs as a `docker run` command on your machine. It downloads each repository, scans it, and deletes the code before the next one. It keeps only the agents it confirms: their name, repository, file, line, framework, matched symbol, and commit.
+A GitHub scan runs on your own machine, as a `docker run` command. It downloads each repository, finds the agents in it, and deletes the code before it moves to the next repository.
 
 ### Get the Command
 
-The command is shown when you add the GitHub source. To get a new one later:
+You get a command when you add a GitHub source. To get a new one later:
 
 1. On the **Sources** tab, open the **Source code** tab.
 2. Click the **Generate command** icon on the source's row.
-3. Turn on **AI-enhanced detection** or **Upload results directly** if you need them. Both are off by default.
-4. Click **Generate**.
+3. Turn on **AI-enhanced detection** or **Upload results directly** if you need them.
+4. Click **Generate**, then copy the command with its copy button.
 
 ![Generate scan command dialog with a command that uploads its results](../img/shadow-agent-discovery/github-scan-command.png)
 
-Each command belongs to a new scan. The scan shows as **Waiting for results** on the **Scans** tab until its results arrive. Saving an edited GitHub source with **Save and get command** also creates a new scan and command.
+Each command starts a new scan, which shows as **Waiting for results** on the **Scans** tab until you upload its results.
 
-With **Upload results directly**, the command holds a scan token, which the Console shows as dots (`••••••••`). Copy the command with its copy button. A command that you select and copy by hand has only the dots, and cannot run. If the browser does not allow the copy, the Console shows the full command, token included, with a warning, so that you can select and copy it by hand. The token is valid for one hour and only for this scan. The command is shown only once, so copy it before you close the dialog.
+With **Upload results directly**, the command holds a scan token that the Console shows as dots (`••••••••`). Use the copy button, because a command that you select and copy by hand has only the dots. The token is valid for one hour. If the browser does not allow the copy, the Console shows the full command so that you can copy it by hand.
 
 If an operator moved the scanner image to another registry, the Console names that registry. Sign in to it with `docker login <registry>` on the machine that runs the command first.
 
 ### Run the Command
 
-Run the command in an interactive terminal, from a folder that Docker can write to. The command asks for what it needs, in this order:
+1. Open a terminal in a folder that Docker can write to, and run the command.
+2. Answer its questions. It asks only for what it needs:
+    - A read-only GitHub token, if the source includes private repositories.
+    - Your LLM provider (`openai` or `anthropic`), address, model, and API key, if AI-enhanced detection is on.
+3. Check the list of repositories, and enter `y` to start the scan.
 
-1. The scan token, if the command uploads results but its `AMP_SCAN_TOKEN` value is empty.
-2. A read-only GitHub token, if private repositories are included.
-3. Your LLM provider (`openai` or `anthropic`), its address, the model, and the API key, if AI-enhanced detection is on.
+When the scan ends, the command shows the agents it found and saves them in a `results-<scan-id>.json` file in the same folder.
 
-The command never echoes a secret, and the GitHub token and LLM settings never reach Agent Manager. To skip a question, export the value in your shell and pass it to the container with `-e`. For example, `-e GITHUB_TOKEN` passes the GitHub token. The LLM settings use `AMP_LLM_PROVIDER`, `AMP_LLM_URL`, `AMP_LLM_MODEL`, and `AMP_LLM_API_KEY`.
-
-The command then lists the repositories and asks you to confirm the scan. Enter `y`. If you decline, nothing is scanned, and the scan in Agent Manager keeps waiting for results until you cancel it. To run the command without a terminal, such as in CI, remove `-it` from `docker run`, add `--yes` after `scan`, and pass every value it needs with `-e`.
-
-Without a GitHub token, GitHub limits the command to about 25 repositories an hour. To scan more, pass a token with `-e GITHUB_TOKEN`, even for public repositories. The command uses the standard `HTTPS_PROXY` and `NO_PROXY` variables when you pass them.
-
-With AI-enhanced detection, a scan makes at most 1,000 AI checks (requests to your LLM) by default. To change the limit, add `--max-ai-checks <n>` after `scan` in the command, with a number from 1 to 10,000.
-
-When the scan ends, the command shows the agents it found. It saves the results in a `results-<scan-id>.json` file, and a `report.json` scan report, in the folder you ran it from. The report stays on your machine.
+- **Run it without a terminal**, such as in CI: remove `-it` from `docker run`, add `--yes` after `scan`, and pass each value with `-e`, such as `-e GITHUB_TOKEN`. The LLM settings are `AMP_LLM_PROVIDER`, `AMP_LLM_URL`, `AMP_LLM_MODEL`, and `AMP_LLM_API_KEY`.
+- **Scan many repositories**: without a GitHub token, GitHub allows about 25 repositories an hour. Pass a token to scan more, even for public repositories.
+- **Limit AI checks**: with AI-enhanced detection, a scan sends up to 1,000 requests to your LLM. To change this, add `--max-ai-checks <n>` after `scan`, with a number from 1 to 10,000.
 
 ### Upload the Results
 
-If you selected **Upload results directly**, the command asks `Upload the results to Agent Manager now? (Y/n)`. Press **Enter** to upload. With `--yes`, it uploads without asking.
+With **Upload results directly**, the command asks `Upload the results to Agent Manager now? (Y/n)`. Press **Enter** to upload.
 
-Otherwise, or if the upload fails or the token has expired, upload the results file in the Console:
+Otherwise, or if the upload fails or the token has expired, upload the file in the Console:
 
-1. On the **Scans** tab, click the **Upload results** icon on the scan's row, or click **Upload results** on the scan's page.
-2. Select the `results-<scan-id>.json` file. The dialog shows a preview of the file: the organization, when the scan started, the repositories scanned and failed, and the agents.
+1. On the **Scans** tab, click the **Upload results** icon on the scan's row.
+2. Select the `results-<scan-id>.json` file, and check the preview.
 3. Click **Upload**.
 
 ![Upload results dialog with a preview of the results file of a GitHub scan](../img/shadow-agent-discovery/upload-results.png)
 
-Upload the file to the scan whose ID is in its name. A file for another scan is refused with **This file is for another scan**. A scan accepts results once.
+Upload the file to the scan whose ID is in its name. A scan accepts results only once.
 
-### What a GitHub Scan Saves
+The scan then shows **Succeeded**, **Partly failed** if some repositories could not be listed or scanned, or **Failed** if no repository could be scanned. Repositories that could not be scanned keep the agents found earlier. The command finds agents built with common agent frameworks in Python, TypeScript and JavaScript, C#, and Ballerina, and skips test code. An agent that only your LLM confirmed shows an **AI** label, so check its evidence before you act on it.
 
-The scan becomes **Succeeded** when every repository was scanned, **Partly failed** when some repositories failed or the command could not list every repository, or **Failed** when all of them failed. An agent that the scan no longer finds is marked as no longer found only in the repositories the scan finished. If the command could not list every repository, no agent is marked as no longer found. Repositories that failed, or that are listed in the source but were not in this scan, keep their agents.
+## Step 6: Upload an Inventory File
 
-When one scan of a GitHub source receives its results, the older scans of that source that are still waiting end without results, and no longer accept a results file. Such a scan shows **Failed**, with **Ended without results** on its connector.
-
-A scan takes up to 1,000 agents. When the scanned repositories have more, the command uploads whole repositories in scan order while they fit, and reports the others as not uploaded. Agent Manager keeps the agents it already had for those repositories.
-
-The command detects agents built with common agent frameworks in Python, TypeScript and JavaScript, C#, and Ballerina. Only agents that the detection rules prove, or that your LLM confirms with AI-enhanced detection, are uploaded. Agents in test code are never uploaded. An agent that only your LLM confirmed shows an **AI** label, so check its evidence before you act on it.
-
-## Upload an Inventory File
-
-Each upload to an inventory source replaces the agents of that source. Agents that are not in the newest file are marked as no longer found, as after a scan.
-
-To upload a new file:
+You upload the first file when you add an inventory source in [Step 2](#bring-your-own-inventory). To upload a new file later:
 
 1. On the **Sources** tab, open the **Inventory** tab.
 2. Click the **Upload file** icon on the inventory source's row.
 3. Select the file, then click **Upload**.
+
+Each upload replaces the agents of the source. Agents that are not in the new file are marked as no longer found.
 
 The file can be:
 
@@ -437,8 +425,6 @@ The file can be:
 | `ownerEmail` | No | The owner's email address |
 | `createdAt` | No | A date (`2026-01-15`) or a date and time (`2026-01-15T09:30:00Z`) |
 | `labels` | No | `key=value` pairs separated by semicolons. In JSON, an object of text values. |
-
-Column names are matched without regard to case, spaces, hyphens, or underscores. Columns that are not in the format are ignored and never stored.
 
 <Tabs>
 <TabItem value="csv" label="CSV" default>
@@ -475,18 +461,14 @@ hr-onboarding-bot,HR onboarding assistant,Answers new-hire questions.,LangGraph,
 
 ![Bring your own inventory form with the CSV tab selected, the upload area, and the column reference](../img/shadow-agent-discovery/inventory-form.png)
 
-A file can be up to 5 MB and list up to 5,000 agents.
+A file can be up to 5 MB and list up to 5,000 agents. Column names are matched without regard to case, spaces, hyphens, or underscores. Other columns are ignored.
 
-After an upload, the result shows how many agents were saved, how many rows were left out, how many were saved with a warning, and which columns were ignored.
+After the upload, the dialog shows how many agents were saved, and any rows that were left out or saved with a warning. Click **Show details** to see the problem in each row.
 
-- A row without an `id` or a `name`, with an `id` over 256 characters, or with an `id` already used in the file, is left out.
-- A row with a value that cannot be read, such as a `createdAt` that is not a date, is saved without that value.
-
-Click **Show details** to see each problem by row. Click **View agents** to see the inventory agents in the Agent Registry, or **View scan** to open the upload's scan page.
+- A row without an `id` or a `name`, or with an `id` that is used twice or is over 256 characters, is left out.
+- A value that cannot be read, such as a `createdAt` that is not a date, is left out, and the rest of the row is saved.
 
 ![Upload file dialog with the result: three agents saved, one row left out, and one row saved with a warning](../img/shadow-agent-discovery/inventory-upload-result.png)
-
-Each upload also appears on the **Scans** tab as a finished scan of *source name* **(file upload)**.
 
 ## Manage Sources and Scans
 

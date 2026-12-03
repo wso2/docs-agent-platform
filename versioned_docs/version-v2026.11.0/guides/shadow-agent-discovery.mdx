@@ -50,7 +50,7 @@ The page has three tabs:
 
 On the **Overview** tab, **Agents by source** shows how many agents each platform has. The counts include the agents you manage. Inventory agents are counted as **Your inventory**. Click a platform to open its unmanaged agents in the Agent Registry. **Agents by source** appears only when the agents come from more than one platform. When they all come from one platform, the **Unmanaged agents** count shows **All from** and that platform instead. To open all the unmanaged agents, click **View unmanaged agents** next to the tabs.
 
-Until you add a source, the **Overview** tab shows **Add a source to start**, with **Add source** and a **Get started** checklist.
+Until you add a source, the **Overview** tab shows **Add a source to start**, with **Add source**. Its **Get started** checklist stays until a scan succeeds or partly fails, or until agents arrive another way, such as from an inventory file.
 
 The **Sources** tab lists the sources on three tabs, each with its number of sources: **AI platforms**, **Source code**, and **Inventory**.
 
@@ -347,7 +347,7 @@ The command is shown when you add the GitHub source. To get a new one later:
 
 Each command belongs to a new scan. The scan shows as **Waiting for results** on the **Scans** tab until its results arrive. Saving an edited GitHub source with **Save and get command** also creates a new scan and command.
 
-With **Upload results directly**, the command holds a scan token, which the Console shows as dots (`••••••••`). Copy the command with its copy button. A command that you select and copy by hand has only the dots, and cannot run. The token is valid for one hour and only for this scan. The command is shown only once, so copy it before you close the dialog.
+With **Upload results directly**, the command holds a scan token, which the Console shows as dots (`••••••••`). Copy the command with its copy button. A command that you select and copy by hand has only the dots, and cannot run. If the browser does not allow the copy, the Console shows the full command, token included, with a warning, so that you can select and copy it by hand. The token is valid for one hour and only for this scan. The command is shown only once, so copy it before you close the dialog.
 
 If an operator moved the scanner image to another registry, the Console names that registry. Sign in to it with `docker login <registry>` on the machine that runs the command first.
 

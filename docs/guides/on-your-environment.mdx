@@ -1911,12 +1911,19 @@ helm upgrade amp oci://${HELM_CHART_REGISTRY}/wso2-agent-manager \
 </Tabs>
 
 :::warning Console-generated commands
-The Console's generated command for later environments omits the platform Thunder issuer and the CA-trust mode, so on a TLS install the new environment's Thunder trusts the wrong issuer or stops with `Platform Thunder CA cert is not available`. Add these variables to the generated command before you run it:
+The Console's generated command for later environments omits the platform Thunder issuer, its JWKS URL, and the CA-trust mode. On a TLS install, the new environment's Thunder then trusts the wrong issuer, stops with `Platform Thunder CA cert is not available`, or fetches the platform Thunder's signing keys from the local default `https://thunder.amp.localhost:8443/oauth2/jwks`, so it cannot verify any token the platform Thunder issues. Add these variables to the generated command before you run it:
 
 - `PLATFORM_THUNDER_ISSUER="${THUNDER_PUBLIC_URL}"`
+- `PLATFORM_THUNDER_JWKS_URL="${THUNDER_PUBLIC_URL}/oauth2/jwks"`
 - `SKIP_CA_BUNDLE_TRUST=true` when your certificates come from a public CA such as Let's Encrypt, or `PLATFORM_THUNDER_CA_PEM="$(cat <ca-file>.pem)"` when they come from a private CA.
 
-If the Thunder step fails, the script falls back to the platform Thunder and still reports that setup is complete. Check its output for a warning before you continue. The command is safe to run again with the missing variables.
+If the Thunder step fails, the script falls back to the platform Thunder and still reports that setup is complete. Check its output for a warning before you continue. A missing JWKS URL does not fail the script, so also confirm that `jwksUrl` under `trustedIssuer` is `${THUNDER_PUBLIC_URL}/oauth2/jwks`:
+
+```bash
+helm get values amp-thunder-<org>-<env> -n amp-thunder-<org>-<env> | grep -A3 trustedIssuer
+```
+
+The command is safe to run again with the missing variables.
 :::
 
 :::note Publishing added environments' gateways

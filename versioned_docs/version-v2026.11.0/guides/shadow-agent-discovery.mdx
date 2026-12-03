@@ -144,7 +144,11 @@ AWS has no ready-made managed policy that allows all of these actions. It has no
 }
 ```
 
-Leave out the actions of a service you do not scan: `bedrock-agentcore:*` for AgentCore runtimes, `agent-registry:*` for the Agent Registry, and `bedrock:*` for classic agents.
+The policy covers all three kinds of agent. If you do not plan to scan one of them, you can remove its actions from the policy, and clear that service under **Services to scan** in the form:
+
+- AgentCore runtimes: the actions that start with `bedrock-agentcore:`
+- AWS Agent Registry: the actions that start with `agent-registry:`
+- Classic Amazon Bedrock agents: the actions that start with `bedrock:`
 
 Fill in the form:
 

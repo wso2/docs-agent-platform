@@ -187,7 +187,7 @@ Prepare a [service account key](https://docs.cloud.google.com/iam/docs/keys-crea
 
 Your Google Cloud organization might not let you create the key. In organizations created on or after May 3, 2024, the organization policy **Disable service account key creation** (`iam.managed.disableServiceAccountKeyCreation`) is on by default. If key creation fails, ask an organization policy administrator to allow it for the service account's project. See [Secure by default organizations](https://docs.cloud.google.com/resource-manager/docs/secure-by-default-organizations).
 
-Agent Manager uses the key only to get a short-lived access token from Google, and uses the token only to list agents.
+Agent Manager uses the key only to get a short-lived access token from Google, and uses the token only for read-only list calls, such as listing agents and locations.
 
 Fill in the form:
 

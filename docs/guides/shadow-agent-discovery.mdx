@@ -14,25 +14,27 @@ Shadow Agent Discovery finds the agents your organization runs outside WSO2 Agen
 
 You add a **source** for each place where agents can run. The Console also calls a source a **connector**. There are three kinds of source:
 
-| Source | How agents are found | What Agent Manager stores |
+| Source | How agents are found | Credential stored in Agent Manager |
 |---|---|---|
-| **AI platforms**: OpenAI, Anthropic, Amazon Bedrock, Google Agent Platform, and Microsoft Foundry | When you run a scan, Agent Manager lists the agents on the platform with read-only API calls. | A read-only credential, encrypted |
-| **Source code repositories**: GitHub | You run a scan command on your own machine. It reads the code there and sends only the agents it confirms. | No GitHub token. The command asks for one when it runs. |
-| **Bring your own inventory** | You upload a JSON, CSV, or Excel file that lists your agents. | No credential |
-
-Each scan records which agents each connector found. An agent found by several connectors appears once, with every connector listed. An agent that a later scan no longer finds is marked as no longer found.
+| **AI platforms**: OpenAI, Anthropic, Amazon Bedrock, Google Agent Platform, and Microsoft Foundry | Each time you run a scan, Agent Manager calls the platform's API with a read-only credential and lists the agents on the platform. | A read-only credential for the platform, encrypted. |
+| **Source code repositories**: GitHub | Agent Manager does not connect to GitHub. You copy a scan command from the Console and run it on your own machine. The command reads your repositories' code on that machine and finds the agents in it. It then uploads the agents it found to Agent Manager, or saves them to a file that you upload in the Console. Your code stays on your machine. | None. To scan private repositories, the command asks for a GitHub token when it runs. The token stays on your machine. |
+| **Bring your own inventory** | Nothing is scanned. You upload a JSON, CSV, or Excel file that lists the agents you already know about, and Agent Manager adds them. | None. |
 
 Agent Manager stores only agent metadata, such as names, models, tool names, and IDs. It never stores agent instructions, prompts, tool definitions, conversations, source code, or secrets. A scan never changes anything on a platform or in a repository.
 
 ## Prerequisites
 
-- Access to the WSO2 Agent Manager Console with the **Agent Manager Admin** role. Shadow Agent Discovery holds platform credentials and shows the agents they reach. So only this predefined role has the `amp:shadow-agent:read` and `amp:shadow-agent:manage` scopes. See [Authorization](../reference/authorization.mdx).
-- For each AI platform you add: a read-only credential, as described in [Step 2](#step-2-add-a-source).
-- Network access from Agent Manager to each AI platform's API. Agent Manager calls the API over `https://`, only at public addresses, and does not use the `HTTPS_PROXY` setting. To reach a platform through a private gateway or proxy, or over plain `http://`, set the source's endpoints to it. An operator must also set the Helm value `agentManagerService.config.shadowAgents.allowPrivateEndpoints: true` of the `wso2-agent-manager` chart.
+- The **Agent Manager Admin** role. It is the only predefined role that can use Shadow Agent Discovery. See [Authorization](../reference/authorization.mdx).
+- For each AI platform you add:
+    - A read-only credential. [Step 2](#step-2-add-a-source) describes what to create for each platform.
+    - Network access from Agent Manager to the platform's API. By default, Agent Manager connects only to public `https://` addresses, and it does not send requests through a proxy, even when `HTTPS_PROXY` is set.
+    - If your organization reaches the platform through its own gateway or proxy instead, two changes are needed:
+        1. When you add the source, change its endpoints to your gateway's address. See [Step 2](#step-2-add-a-source).
+        2. An operator sets the Helm value `agentManagerService.config.shadowAgents.allowPrivateEndpoints: true` in the `wso2-agent-manager` chart. This lets Agent Manager connect to private addresses and to `http://` addresses. It is `false` by default.
 - For GitHub:
-    - Source code scans turned on in the Agent Manager installation. The Helm chart turns them on by default. An operator turns them off with the Helm value `agentManagerService.config.shadowRunner.enabled: false`. While they are off, you can still add the source, but getting a scan command fails.
-    - Docker on the machine that runs the scan command, and a POSIX shell, such as the shell on Linux or macOS, or WSL on Windows. Run the command from a folder that Docker can mount and write to. With Docker Desktop or Colima, use a folder that Docker shares, such as one under your home directory. The command pulls the public scanner image `ghcr.io/wso2/amp-agent-discovery-scanner` without signing in.
-    - To upload results from the command directly: network access from that machine to the Agent Manager address in the command (`AMP_URL`). An operator sets this address with the Helm value `agentManagerService.config.serverPublicURL`. Without this access, upload the results file in the Console instead.
+    - Source code scans turned on. They are on by default. To turn them off, an operator sets the Helm value `agentManagerService.config.shadowRunner.enabled: false`. While they are off, you can add a GitHub source, but you cannot get a scan command.
+    - A machine to run the scan command, with Docker and a POSIX shell, such as Linux, macOS, or WSL on Windows. Run the command from a folder that Docker can write to, such as a folder under your home directory. The command pulls the public scanner image `ghcr.io/wso2/amp-agent-discovery-scanner`, which needs no sign-in.
+    - For the command to upload its results: network access from that machine to Agent Manager, at the address shown as `AMP_URL` in the command. An operator sets this address with the Helm value `agentManagerService.config.serverPublicURL`. Without this access, upload the results file in the Console instead.
     - To scan private repositories: a read-only GitHub token.
 
 ## Step 1: Open Shadow Agent Discovery

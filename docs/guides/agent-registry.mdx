@@ -24,7 +24,7 @@ The **Unmanaged** view lists only agents that the latest scans still find. An ag
 
 ## Prerequisites
 
-- Access to the WSO2 Agent Manager Console with the **Agent Manager Admin** role. The registry shows every agent and its governance across all projects. So it needs the `amp:agent-registry:read` scope, which only this predefined role has. The role also has the `amp:shadow-agent:read` and `amp:shadow-agent:manage` scopes, which the **Unmanaged** view and its actions need. See [Authorization](../reference/authorization.mdx).
+- The **Agent Manager Admin** role. It is the only predefined role that can use the Agent Registry and its **Unmanaged** view. See [Authorization](../reference/authorization.mdx).
 - For unmanaged agents to appear: at least one [Shadow Agent Discovery](./shadow-agent-discovery.mdx) source that has been scanned or has an uploaded inventory file.
 - To manage an unmanaged agent: at least one project to register it in.
 

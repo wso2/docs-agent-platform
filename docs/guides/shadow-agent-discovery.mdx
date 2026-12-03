@@ -120,7 +120,9 @@ Shadow Agent Discovery lists three kinds of agent in each AWS region you add:
 - Agents recorded in the AWS Agent Registry. Each record of the agent type is listed as an agent. Other records, such as MCP servers, are left out. If a record was created from an AgentCore runtime that the scan also found, both describe the same agent, so it is listed once, as that runtime.
 - Classic [Amazon Bedrock agents](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_ListAgents.html) and their action groups.
 
-Prepare an [access key](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html) for an IAM user with the following read-only policy. Every action in it is a read or list action. There is no AWS managed read-only policy for AgentCore, and `AmazonBedrockReadOnly` and `AgentRegistryReadOnlyAccess` each cover only part of the policy.
+Prepare an [access key](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html) for an IAM user, and attach the following policy to that user. The policy allows only read and list actions.
+
+AWS has no ready-made managed policy that allows all of these actions. It has no read-only managed policy for AgentCore, and `AmazonBedrockReadOnly` and `AgentRegistryReadOnlyAccess` each allow only some of the actions. So [create the policy yourself](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_create-console.html) from this JSON:
 
 ```json
 {

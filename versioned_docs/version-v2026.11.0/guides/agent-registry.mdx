@@ -16,11 +16,9 @@ The registry has two views:
 | **Managed** | Agents created or registered in a project of Agent Manager, both [platform-hosted and externally-hosted](../concepts/internal-and-external-agent.mdx) | Every project in the organization |
 | **Unmanaged** | Shadow agents: agents running outside Agent Manager that are not managed yet | [Shadow Agent Discovery](./shadow-agent-discovery.mdx): platform scans, source code scans, and inventory files |
 
-An unmanaged agent found in source code is called a code agent. Every other unmanaged agent was listed by an AI platform or an inventory file.
-
-When you manage an unmanaged agent, as described in [Step 5](#step-5-manage-an-unmanaged-agent), it leaves the **Unmanaged** view. It then appears in the **Managed** view, in the project you select.
-
-The **Unmanaged** view lists only agents that the latest scans still find. An agent that is no longer found drops out of the list. You can still open it from the page of a scan that found it, where it shows **No longer listed**. Its own page shows **No longer found**.
+- An unmanaged agent found in source code is called a **code agent**.
+- When you [manage an unmanaged agent](#step-5-manage-an-unmanaged-agent), it moves to the **Managed** view, in the project you select.
+- When the latest scans no longer find an agent, it drops out of the **Unmanaged** view. You can still open it from the scan that found it.
 
 ## Prerequisites
 

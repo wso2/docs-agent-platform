@@ -85,15 +85,15 @@ authentication.
 :::warning Gateways outside the `<org>-<env>` namespace
 The command looks for the gateway's Helm release in the namespace `<org>-<env>`. An [On Your Environment](./on-your-environment.mdx) install puts the default environment's gateway in `${DATA_PLANE_NS}` instead, and `add-environment.sh` does the same for any environment created with `GATEWAY_NAMESPACE` set. For those gateways the command stops with `UPGRADE FAILED: "api-platform-<org>-<env>" has no deployed releases` before it changes anything.
 
-Add the gateway's namespace to the rendered command, alongside the other variables:
-
-- `GATEWAY_NAMESPACE="${DATA_PLANE_NS}"`
-
-To see which namespace a gateway is in, check the `NAMESPACE` column of:
+Find the gateway's namespace in the `NAMESPACE` column of:
 
 ```bash
 helm list -A --filter '^api-platform-<org>-<env>$'
 ```
+
+Then add it to the rendered command, alongside the other variables, replacing `<namespace>` with that value:
+
+- `GATEWAY_NAMESPACE='<namespace>'`
 :::
 
 ## Step 4: Remove an Identity Provider

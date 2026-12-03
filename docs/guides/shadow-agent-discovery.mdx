@@ -255,7 +255,14 @@ A scan does not read:
 
 ### GitHub
 
-A GitHub source finds agents in the code of the repositories of a GitHub organization or user account. The scan runs on your machine, so Agent Manager never receives your GitHub token or your code. See [Step 5](#step-5-scan-source-code-repositories) to run it.
+A GitHub source finds agents in the code of the repositories of a GitHub organization or user account. The scan runs on your machine, so Agent Manager never receives your GitHub token or your code.
+
+To scan private repositories, first create a GitHub token for the scan:
+
+1. Create a [fine-grained personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) with access to the repositories to scan.
+2. Give it the **Contents: Read-only** permission.
+
+Do not use a classic token, because it can also write to your repositories. If your organization requires approval of fine-grained tokens, the token can read only public repositories until an organization owner approves it.
 
 Fill in the form:
 
@@ -268,14 +275,11 @@ Fill in the form:
     - **AI-enhanced detection**: your LLM checks the matches that the detection rules cannot prove. The command asks for your LLM settings and API key.
     - **Upload results directly**: when the scan ends, the command asks to upload the results with a token that is valid for one hour. Without it, the command saves a results file that you upload in the Console.
 7. Click **Add source and get command**.
+8. Copy the command with its copy button, then click **Done**. The command is shown only once.
 
 ![GitHub source form with one repository and the Scan command panel](../img/shadow-agent-discovery/github-form.png)
 
-The **Scan command** panel updates as you fill in the form. When you add the source, the panel shows the command with its scan ID and image filled in. The command is shown only once, so copy it before you click **Done**.
-
-**What does the scan look for?** shows how many kinds of evidence the scan can use with the options you selected. Click **See what it looks for** to see each one, such as an agent framework dependency or an MCP client configuration. Click **How it works** next to the platform name to see the steps of a scan and how to create the token.
-
-For private repositories, create a [fine-grained personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) with **Contents: Read-only** access to the repositories to scan. Do not use a classic token, because its `repo` scope also grants write access. If your organization requires approval of fine-grained tokens, the token can read only public repositories until an organization owner approves it.
+To run the command, see [Step 5](#step-5-scan-source-code-repositories).
 
 ### Bring Your Own Inventory
 

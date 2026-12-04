@@ -72,7 +72,7 @@ GW_REGISTRY_ARGS=(
 AMP_IMAGE_ARGS=(--set-string global.ampImageRegistry="registry.wso2.com/$PROJECT/sts")
 ```
 
-Replace `<project>` with `wso2-agent-manager` for a subscription, or `wso2-agent-manager-evaluations` for an evaluation. Replace `<subscription-version>` with the release or update to install, for example `2026.11.0` or `2026.11.0-u2`. See [List the Published Versions](../install-with-a-wso2-subscription.mdx#list-the-published-versions). Replace `<gateway-version>` with the gateway version of that release, which is `2026.10.0` for the 2026.11.0 release. `GW_REGISTRY` is where the gateway chart and images come from. Both projects hold the gateway, so it uses `<project>` too. If `<project>` does not hold the gateway, for example a project with only a pre-release build of Agent Manager, set `GW_REGISTRY` to a project that does. The gateway uses the same credentials.
+Replace `<project>` with `wso2-agent-manager` for a subscription, or `wso2-agent-manager-evaluations` for an evaluation. Replace `<subscription-version>` with the release or update to install, for example `2026.11.0` or `2026.11.0-u2`. See [List the Published Versions](../install-with-a-wso2-subscription.mdx#list-the-published-versions). Replace `<gateway-version>` with the gateway version of that release, which is `2026.10.0` for the 2026.11.0 release. `GW_REGISTRY` is where the gateway chart and images come from. Both projects hold the gateway, so it uses `<project>` too. If `<project>` does not hold the gateway, for example a project with only a pre-release build of Agent Manager, set `GW_REGISTRY` to a project that does in the block before you run it, because `GW_REGISTRY_ARGS` is built from it. The gateway uses the same credentials.
 
 </TabItem>
 </Tabs>
@@ -302,15 +302,26 @@ mkdir -p "$GW_DIR"
 GWC=$(kubectl --context "$GATEWAY_CONTEXT" get deploy -n "$GW_NS" -o name | grep gateway-controller)
 ```
 
-For a WSO2 subscription, check that this gateway can pull its new version before you stop the controller. Skip the check for the community release, whose gateway comes from `ghcr.io` without credentials. The redeploy at the end of this step pulls the gateway chart in the operator namespace and the gateway images in `$GW_NS`, both with `wso2-gateway-registry-credentials`. If a pull fails after the database is upgraded, the 1.2.1 controller restarts on a database it cannot read, and the gateway stays down until the pull is fixed. The check starts two short-lived pods that only pull the images, then deletes them:
+For a WSO2 subscription, check that this gateway can pull its new version before you stop the controller. Skip the check for the community release, whose gateway comes from `ghcr.io` without credentials. The redeploy at the end of this step pulls the gateway chart in the operator namespace and the gateway images in `$GW_NS`, both with `wso2-gateway-registry-credentials`. If a pull fails after the database is upgraded, the 1.2.1 controller restarts on a database it cannot read, and the gateway stays down until the pull is fixed. The check reads the chart with the `username` and `password` from the operator namespace's Secret, in a temporary Helm registry configuration, so it tests the credentials the operator uses and not your own Helm sign-in. It then starts two short-lived pods that only pull the images, and deletes them:
 
 ```bash
 ok=true
-helm show chart "oci://$GW_REGISTRY/helm-charts/gateway" --version "$GW_VERSION" >/dev/null || ok=false
+reg_cfg="$(mktemp -d)"
+gw_user=$(kubectl --context "$GATEWAY_CONTEXT" get secret wso2-gateway-registry-credentials -n "$DP_NS" \
+  -o jsonpath='{.data.username}' | base64 -d)
+kubectl --context "$GATEWAY_CONTEXT" get secret wso2-gateway-registry-credentials -n "$DP_NS" \
+  -o jsonpath='{.data.password}' | base64 -d \
+  | helm registry login "${GW_REGISTRY%%/*}" --registry-config "$reg_cfg/config.json" \
+    --username "$gw_user" --password-stdin >/dev/null \
+  && helm show chart "oci://$GW_REGISTRY/helm-charts/gateway" --version "$GW_VERSION" \
+    --registry-config "$reg_cfg/config.json" >/dev/null || ok=false
+rm -rf "$reg_cfg"
 for ns in "$DP_NS" "$GW_NS"; do
   keys=$(kubectl --context "$GATEWAY_CONTEXT" get secret wso2-gateway-registry-credentials -n "$ns" \
     -o go-template='{{range $k, $v := .data}}{{$k}} {{end}}')
-  [ "$keys" = ".dockerconfigjson password username " ] || { echo "Secret in $ns is missing or incomplete"; ok=false; }
+  for k in .dockerconfigjson password username; do
+    case " $keys " in *" $k "*) ;; *) echo "Secret in $ns is missing key $k"; ok=false ;; esac
+  done
 done
 for img in gateway-controller gateway-runtime; do
   kubectl --context "$GATEWAY_CONTEXT" run "pull-check-$img" -n "$GW_NS" --restart=Never \
@@ -333,7 +344,7 @@ kubectl --context "$GATEWAY_CONTEXT" delete pod -n "$GW_NS" \
 [ "$ok" = true ] && echo "Pull check passed" || echo "Pull check FAILED: do not continue"
 ```
 
-Continue only when the last line is `Pull check passed`. Nothing on the gateway has changed yet. Otherwise, fix the cause: a `GW_REGISTRY` project that does not hold the gateway, a wrong gateway version, or a missing or incomplete Secret from Step 1. If you change `GW_REGISTRY` or a gateway version, run the Step 6 operator upgrade again, then repeat the check.
+Continue only when the last line is `Pull check passed`. Nothing on the gateway has changed yet. Otherwise, fix the cause: a `GW_REGISTRY` project that does not hold the gateway, a wrong gateway version, or a missing or incomplete Secret from Step 1. If you change `GW_REGISTRY`, run the Step 1 block that sets it again, so `GW_REGISTRY_ARGS` uses the new value. After you change `GW_REGISTRY` or a gateway version, run the Step 6 operator upgrade again, then repeat the check.
 
 Stop the controller process while keeping its pod and volume. The override replaces the controller command with `sleep`, so nothing writes to the database. First confirm that the container does not already set a command, because removing the override later deletes the field. The first command prints nothing:
 
@@ -455,7 +466,7 @@ Do not mark the upgrade complete because Helm reported success.
 | WSO2 Subscription: Agent Manager pods report `ImagePullBackOff` for an image under `registry.wso2.com/<project>/` without `sts` | The release kept the v1.0.0 `global.ampImageRegistry`. Once the failed upgrade finishes, rerun it with `"${AMP_IMAGE_ARGS[@]}"`. |
 | An agent's LLM calls return `401` through an LLM proxy created after the upgrade | The new LLM proxy expects the API key header set in its LLM Service Provider, and the agent sends `API-Key`. Send the header that the agent's LLM configuration shows in the Console. |
 | WSO2 Subscription: pods report `ImagePullBackOff` | The pod's namespace lacks `wso2-registry-credentials` (Agent Manager images) or `wso2-gateway-registry-credentials` (gateway images). Create it as in Step 1. For agent workloads, check the node's registry credentials (see Prerequisites). |
-| WSO2 Subscription: an APIGateway stays `Programmed=False` and the operator cannot pull the gateway chart | The operator namespace lacks `wso2-gateway-registry-credentials`, or the Secret has no `username` and `password` keys. Recreate it as in Step 1. If the operator reports the chart `not found`, `GW_REGISTRY` names a project that does not hold the gateway. Set it to one that does, run the Step 6 operator upgrade again, then patch the APIGateway annotation again as in Step 7. |
+| WSO2 Subscription: an APIGateway stays `Programmed=False` and the operator cannot pull the gateway chart | The operator namespace lacks `wso2-gateway-registry-credentials`, or the Secret has no `username` and `password` keys. Recreate it as in Step 1. If the operator reports the chart `not found`, `GW_REGISTRY` names a project that does not hold the gateway. Set it to one that does by running the Step 1 block again, so `GW_REGISTRY_ARGS` uses it too. Then run the Step 6 operator upgrade again, and patch the APIGateway annotation again as in Step 7. |
 | OpenChoreo calls return empty lists or `403` | The plane upgrade reverted the `client_id` entitlement patch. Re-apply it as described in [Upgrade platform dependencies](./platform-dependencies.mdx). |
 
 ## Recovery to v1.0.0

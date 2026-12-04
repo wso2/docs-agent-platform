@@ -214,7 +214,7 @@ The logs, tracing, and metrics modules are OpenChoreo community modules installe
 
 Before you start:
 
-- Take an OpenSearch snapshot, as described after this list. The logs module moves OpenSearch from 3.3.0 to 3.9.0. Once OpenSearch 3.9.0 has opened the data, 3.3.0 cannot start on it: `helm rollback` succeeds, but OpenSearch fails to start. Restoring the snapshot is the only way back. The tracing module stores traces in the same OpenSearch.
+- Take an [OpenSearch snapshot](https://docs.opensearch.org/latest/tuning-your-cluster/availability-and-recovery/snapshots/index/). The logs module moves OpenSearch from 3.3.0 to 3.9.0. Once OpenSearch 3.9.0 has opened the data, 3.3.0 cannot start on it: `helm rollback` succeeds, but OpenSearch fails to start. Restoring the snapshot is the only way back. The tracing module stores traces in the same OpenSearch.
 - Confirm that the cluster has a default StorageClass with `kubectl get storageclass`. The metrics module now stores Prometheus and Alertmanager data on PersistentVolumeClaims of 10 Gi and 1 Gi. Without a default StorageClass, the claims stay `Pending` and the pods never start. Metrics collected before the upgrade are not kept, because 0.6.1 stored them on an `emptyDir` volume.
 - Upgrade with `--reset-then-reuse-values`, which needs Helm 3.14 or later. Do not use `--reuse-values`. It keeps the previous chart's defaults, so OpenSearch stays on 3.3.0, and the logs chart refuses to render because Fluent Bit 5.x no longer serves the old readiness probe path.
 
@@ -230,73 +230,6 @@ for release in observability-logs-opensearch observability-traces-opensearch obs
   helm get values "$release" -n "$OBS_NS" -o yaml > "upgrade-backup/${release}-user-values.yaml"
 done
 ```
-
-Take the OpenSearch snapshot before you upgrade the logs module. The documented install sets no snapshot path (`path.repo`), so OpenSearch refuses to register a snapshot repository until it has one. Create a volume for the repository. It must be at least as large as the OpenSearch data volume that the first command shows:
-
-```bash
-kubectl get pvc -n "$OBS_NS" opensearch-master-opensearch-master-0
-kubectl apply -n "$OBS_NS" -f - <<'EOF'
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: opensearch-snapshots
-spec:
-  accessModes: ["ReadWriteOnce"]
-  resources:
-    requests:
-      storage: 8Gi
-EOF
-```
-
-Replace `8Gi` if the data volume is larger. Then mount the volume and set `path.repo` on the logs chart you run now, 0.5.3. OpenSearch restarts once. The file repeats `OPENSEARCH_INITIAL_ADMIN_PASSWORD` because `extraEnvs` replaces the chart's list. If `upgrade-backup/observability-logs-opensearch-user-values.yaml` sets `openSearch.extraEnvs`, add those entries as well:
-
-```bash
-cat > upgrade-backup/opensearch-snapshot-values.yaml <<'EOF'
-openSearch:
-  extraEnvs:
-    - name: OPENSEARCH_INITIAL_ADMIN_PASSWORD
-      value: ThisIsTheOpenSearchPassword1
-    - name: path.repo
-      value: /usr/share/opensearch/snapshots
-  extraVolumes:
-    - name: snapshots
-      persistentVolumeClaim:
-        claimName: opensearch-snapshots
-  extraVolumeMounts:
-    - name: snapshots
-      mountPath: /usr/share/opensearch/snapshots
-EOF
-helm upgrade observability-logs-opensearch "$OC_REG/observability-logs-opensearch" \
-  --version 0.5.3 -n "$OBS_NS" --reset-then-reuse-values \
-  -f upgrade-backup/opensearch-snapshot-values.yaml --timeout 15m --wait
-```
-
-The upgrades below keep these values, so the repository stays available on OpenSearch 3.9.0. Open a connection to OpenSearch, and define a helper that sends the admin credentials from the `opensearch-admin-credentials` Secret without putting them on a command line:
-
-```bash
-kubectl port-forward -n "$OBS_NS" svc/opensearch 9200:9200 >/dev/null 2>&1 &
-PF_PID=$!
-sleep 3
-OS_USER=$(kubectl get secret opensearch-admin-credentials -n "$OBS_NS" -o jsonpath='{.data.username}' | base64 -d)
-OS_PASS=$(kubectl get secret opensearch-admin-credentials -n "$OBS_NS" -o jsonpath='{.data.password}' | base64 -d)
-os_api() {
-  printf 'user = "%s:%s"\n' "$OS_USER" "$OS_PASS" \
-    | curl -sSk -K - -H 'Content-Type: application/json' "https://localhost:9200$@"
-}
-```
-
-Register the repository, take the snapshot, and close the connection:
-
-```bash
-os_api /_snapshot/amp-upgrade -X PUT \
-  -d '{"type":"fs","settings":{"location":"/usr/share/opensearch/snapshots"}}'
-os_api "/_snapshot/amp-upgrade/before-opensearch-3-9-0?wait_for_completion=true" -X PUT \
-  -d '{"indices":"*,-.opendistro_security","include_global_state":true}' \
-  | grep -oE '"state":"[A-Z_]*"|"failed":[0-9]+'
-kill "$PF_PID"
-```
-
-The output shows `"state":"SUCCESS"` and `"failed":0`. The snapshot leaves out the security index, which OpenSearch creates again when it starts. Keep the `opensearch-snapshots` volume until the upgrade is verified.
 
 Upgrade the logs module. OpenSearch restarts once, and logs written while it is down are dropped. OpenSearch 3.9.0 uses about twice the CPU of 3.3.0 while it starts, so upgrade when the nodes have spare CPU:
 
@@ -390,82 +323,7 @@ Apply these CRDs during Step 6 of the main guide, not earlier. Only the `llmprov
 
 ## Recovery
 
-A Helm rollback does not restore CRDs or persistent data. Recover a failed stage using its backed-up data, chart revision, and credentials. For OpenChoreo, roll back the plane and re-apply the `client_id` patch. For the logs module, roll back the release and then restore the OpenSearch snapshot from Step 5, as described below, because OpenSearch 3.3.0 cannot open data that 3.9.0 has written. Never restore identity data without its signing and encryption material. Confirm dependency health and sign-in before you continue with Agent Manager recovery.
-
-### Restore the OpenSearch snapshot
-
-Restore the snapshot only after you roll back the logs module and OpenSearch 3.3.0 fails to start on the data that 3.9.0 wrote. OpenSearch 3.3.0 can start only on an empty data volume, and the snapshot then brings back the indices as they were in Step 5. Logs and traces written after the snapshot are lost. If your shell no longer has `OC_REG` and `OBS_NS`, set them as in Step 5.
-
-Roll back the logs module to its last 0.5.3 revision, the one that added the snapshot values:
-
-```bash
-helm history observability-logs-opensearch -n "$OBS_NS"
-helm rollback observability-logs-opensearch <revision> -n "$OBS_NS"
-```
-
-Replace `<revision>` with that revision number.
-
-:::danger
-The next commands delete the OpenSearch data volume. Run them only if the Step 5 snapshot reported `"state":"SUCCESS"` and `kubectl get pvc -n "$OBS_NS" opensearch-snapshots` shows the volume `Bound`.
-:::
-
-Start OpenSearch 3.3.0 on an empty data volume:
-
-```bash
-kubectl scale statefulset opensearch-master -n "$OBS_NS" --replicas=0
-kubectl wait --for=delete pod/opensearch-master-0 -n "$OBS_NS" --timeout=5m
-kubectl delete pvc opensearch-master-opensearch-master-0 -n "$OBS_NS"
-kubectl scale statefulset opensearch-master -n "$OBS_NS" --replicas=1
-kubectl rollout status statefulset/opensearch-master -n "$OBS_NS" --timeout=10m
-```
-
-Open a connection and define the helper as in Step 5:
-
-```bash
-kubectl port-forward -n "$OBS_NS" svc/opensearch 9200:9200 >/dev/null 2>&1 &
-PF_PID=$!
-sleep 3
-OS_USER=$(kubectl get secret opensearch-admin-credentials -n "$OBS_NS" -o jsonpath='{.data.username}' | base64 -d)
-OS_PASS=$(kubectl get secret opensearch-admin-credentials -n "$OBS_NS" -o jsonpath='{.data.password}' | base64 -d)
-os_api() {
-  printf 'user = "%s:%s"\n' "$OS_USER" "$OS_PASS" \
-    | curl -sSk -K - -H 'Content-Type: application/json' "https://localhost:9200$@"
-}
-```
-
-Register the repository again, close the indices that OpenSearch has written since it started, such as the current day's logs, and restore the snapshot over them:
-
-```bash
-os_api /_snapshot/amp-upgrade -X PUT \
-  -d '{"type":"fs","settings":{"location":"/usr/share/opensearch/snapshots"}}'
-os_api "/*,-.*/_close?expand_wildcards=open" -X POST
-os_api "/_snapshot/amp-upgrade/before-opensearch-3-9-0/_restore?wait_for_completion=true" -X POST \
-  -d '{"indices":"*,-.*","include_global_state":false}' \
-  | grep -oE '"failed":[0-9]+|"error".{0,200}'
-os_api "/_cat/indices/*,-.*?h=index,status,docs.count"
-kill "$PF_PID"
-```
-
-The restore shows `"failed":0`, and every index is `open`. The index templates and retention policies were on the deleted volume. Upgrade the logs module and the tracing module again at the versions they run now, which runs their setup jobs and creates them again:
-
-```bash
-helm list -n "$OBS_NS"
-helm upgrade observability-logs-opensearch "$OC_REG/observability-logs-opensearch" \
-  --version 0.5.3 -n "$OBS_NS" --reset-then-reuse-values --timeout 15m --wait
-helm upgrade observability-traces-opensearch "$OC_REG/observability-tracing-opensearch" \
-  --version <tracing-version> -n "$OBS_NS" --reset-then-reuse-values --timeout 15m --wait
-```
-
-Replace `<tracing-version>` with the tracing chart version that `helm list` shows. The restored indices are not under a retention policy, so they are not deleted when they expire. Open the connection again, list the policies, and attach each one to its indices, for example `container-logs` to `container-logs-*`:
-
-```bash
-kubectl port-forward -n "$OBS_NS" svc/opensearch 9200:9200 >/dev/null 2>&1 &
-PF_PID=$!
-sleep 3
-os_api /_plugins/_ism/policies | grep -oE '"policy_id":"[^"]*"'
-os_api "/_plugins/_ism/add/container-logs-*" -X POST -d '{"policy_id":"container-logs"}'
-kill "$PF_PID"
-```
+A Helm rollback does not restore CRDs or persistent data. Recover a failed stage using its backed-up data, chart revision, and credentials. For OpenChoreo, roll back the plane and re-apply the `client_id` patch. For the logs module, roll back the release and then restore the OpenSearch snapshot from Step 5, because OpenSearch 3.3.0 cannot open data that 3.9.0 has written. Never restore identity data without its signing and encryption material. Confirm dependency health and sign-in before you continue with Agent Manager recovery.
 
 ## References
 

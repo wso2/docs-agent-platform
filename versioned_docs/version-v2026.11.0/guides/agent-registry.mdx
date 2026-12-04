@@ -44,7 +44,7 @@ The **Managed** table has these columns:
 | **Agent** | The agent's name, whether it is platform-hosted or externally-hosted, its type, and its [agent kind](../concepts/agent-kind-and-catalog.mdx) when it has one |
 | **Project** | The project the agent belongs to |
 | **Created By** | The user who created the agent, or **Unknown** when Agent Manager cannot resolve the creator |
-| **Last deployed** | When the agent was last deployed in any environment. A platform-hosted agent that was never deployed shows **Never**. An externally-hosted agent shows a dash. |
+| **Last deployed** | When the agent was last deployed in any environment. A platform-hosted agent that was never deployed shows **Never**. An externally-hosted agent shows **N/A**, because Agent Manager does not deploy it. |
 
 Click a row to open the agent's page.
 
@@ -111,7 +111,7 @@ Select an environment in the environment list at the top of the page. The **Gove
 | **Governance** → **LLMs** | The agent's [LLM configurations](./configure-agent-llm-configuration.mdx) and the guardrails on each, or **No guardrails** |
 | **Governance** → **MCP servers** | The [MCP servers](./configure-agent-mcp-proxies.mdx) the agent uses and the tools found on each |
 | **Governance** → **Monitors** | The agent's [evaluation monitors](./evaluation-monitors.mdx) and their status |
-| **Status** | The **Deployment** status in the selected environment and when the agent was **Last deployed**. For an externally-hosted agent, **Last deployed** shows **Not deployed by Agent Manager**. |
+| **Status** | The **Deployment** status in the selected environment and when the agent was **Last deployed**. For an externally-hosted agent, **Last deployed** shows **N/A**. |
 | **Details** | The project, type, creation time, and creator |
 | **Tags** | The agent's labels |
 
@@ -124,7 +124,7 @@ A warning icon marks governance gaps, such as an LLM configuration with no guard
 
 ![Unmanaged view with 28 agents in a table, with their source, connector, and when they were last seen](../img/agent-registry/unmanaged-agents.png)
 
-The **Unmanaged** table shows each agent's name and scope, its **Source** (the platform it was found on), the **Connector** that found it, and when it was **Last seen**. The most recently seen agents come first. Each row also has a checkbox and a **Delete agent** icon, described in [Delete Unmanaged Agents](#delete-unmanaged-agents).
+The **Unmanaged** table shows each agent's name and scope, its **Source** (the platform it was found on), the **Connector** that found it, and when it was **Last scanned**. The most recently scanned agents come first. Each row also has a checkbox and a **Delete agent** icon, described in [Delete Unmanaged Agents](#delete-unmanaged-agents).
 
 The agent's page shows what Shadow Agent Discovery knows about it. The header names the kind of agent and its platform, such as **AgentCore runtime on Amazon Bedrock**, and shows the **Unmanaged** label.
 

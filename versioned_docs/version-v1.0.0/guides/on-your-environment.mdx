@@ -1536,6 +1536,27 @@ The command is safe to run again with the missing variables.
 
 Skip this and added environments still install, but their agents are published on `am-gateway.localhost`: the console shows an empty invoke URL and try-out returns `405` against its own host. The symptom appears only when you create a second environment, long after this step.
 
+:::warning Set the gateway namespace for added environments
+[Step 4](#step-4-platform-resources) points agent routes and trace export at `${DATA_PLANE_NS}` for every environment, not only the default one. `add-environment.sh` installs an added environment's gateway into `<org>-<env>` unless `GATEWAY_NAMESPACE` is set, and the Console-generated command does not set it. Agents in that environment then point at a gateway Service that does not exist: invocations never reach the gateway, which the Console's Try It shows as a CORS error, and no traces arrive. Add this variable to the generated command, or to your own `add-environment.sh` command:
+
+- `GATEWAY_NAMESPACE="${DATA_PLANE_NS}"`
+
+When the script finishes, this should list the new gateway's runtime Service:
+
+```bash
+kubectl get svc -n ${DATA_PLANE_NS} api-platform-<org>-<env>-gw-gateway-gateway-runtime
+```
+
+For an environment you already created without it, add a Service with the expected name that points at the gateway in `<org>-<env>`:
+
+```bash
+kubectl create service externalname api-platform-<org>-<env>-gw-gateway-gateway-runtime \
+  -n ${DATA_PLANE_NS} \
+  --external-name api-platform-<org>-<env>-gw-gateway-gateway-runtime.<org>-<env>.svc.cluster.local \
+  --tcp=22893:22893
+```
+:::
+
 :::note Publishing added environments' gateways
 Each added environment also gets its own API Platform Gateway at `<env>-<org>.<gatewayBaseDomain>`, which carries that environment's OTel ingest and LLM-proxy endpoints. Those stay in-cluster unless you gave the gateway a public hostname (see [`INSTRUMENTATION_URL`](#1-hostnames)) — deployed agents reach the runtime in-cluster either way, so this only matters for callers outside the cluster.
 

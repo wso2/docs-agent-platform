@@ -82,7 +82,7 @@ kubectl --context "$GATEWAY_CONTEXT" get pods -A -o jsonpath='{..image}' \
   | tr ' ' '\n' | grep -E 'gateway-(controller|runtime):' | sort -u
 ```
 
-The update does not change the gateway when all three pins match: `operatorVersion` matches the installed `gateway-operator` chart, `chartVersion` matches the operator's `chartVersion` value, and `imageVersion` matches the operator's image `tag` values and the image tags your gateways run. If any of them differs, Step 7 tells you what to do.
+Compare the three pins. `operatorVersion` must match the installed `gateway-operator` chart, and `chartVersion` must match the operator's `chartVersion` value. `imageVersion` must match the operator's image `tag` values and the image tags your gateways run. When all three match, the update does not change the gateway. If any of them differs, Step 7 tells you what to do.
 
 Read the update's release notes for any other dependency it moves, such as OpenChoreo, an observability module, or an environment's ThunderID. If one moves, upgrade it as described in [Upgrade platform dependencies](./platform-dependencies.mdx) before Step 4, and leave every other dependency as it is.
 
@@ -126,7 +126,7 @@ kubectl exec -n "$AMP_NS" amp-postgresql-0 -- env PGPASSWORD="$PGPW" \
   </TabItem>
   <TabItem value="external" label="External PostgreSQL">
 
-The `amp` release stores the database connection in its `postgresql.external` values, and the password in the Secret those values name. Start a temporary PostgreSQL client pod in the cluster that reads both, so the password never appears on a command line. Use a `postgres` image whose major version is at least your server's, and the same one in Step 5:
+The `amp` release stores the database connection in its `postgresql.external` values, and the password in the Secret those values name. Start a temporary PostgreSQL client pod in the cluster that reads both, so the password never appears on a command line. Use a `postgres` image whose major version is at least your server's, from your registry mirror if the cluster cannot reach Docker Hub:
 
 ```bash
 DB="$(helm get values amp -n "$AMP_NS" -o json | jq -c '.postgresql.external')"
@@ -209,7 +209,7 @@ helm upgrade amp "$REG/wso2-agent-manager" \
   --reset-then-reuse-values --timeout 15m --wait
 ```
 
-The `amp-db-migration` post-upgrade hook applies the update's database migrations. Kubernetes deletes the job 300 seconds after it finishes, so read its logs right away:
+The `amp-db-migration` post-upgrade hook applies the update's database migrations. The new Agent Manager pods start before the hook, so until it finishes their logs can show database errors such as `relation "event_outbox" does not exist`. The errors stop once the migrations complete. Kubernetes deletes the job 300 seconds after it finishes, so read its logs right away:
 
 <Tabs groupId="amp-database">
   <TabItem value="quick-start" label="Quick-start PostgreSQL" default>
@@ -235,7 +235,7 @@ kubectl delete pod amp-db-client -n "$AMP_NS"
 
 The log ends with `dbmigrations:migration completed`, and its `latest` value matches the query result. If the update has no new migrations, the number is the same as the one you recorded in Step 3. If the job fails, the transaction leaves the database at the Step 3 number. Fix the cause, usually database connectivity or credentials, and rerun the same `helm upgrade amp` command.
 
-The platform resources upgrade replaces the build workflow templates with the target chart's. If you patched those templates for your cluster, for example with the [`pids` cgroup fix](../on-your-environment.mdx#build-workflow-fails-with-cgroup-pids-error) from the On Your Environment troubleshooting, apply the patch again now. Otherwise agent builds fail with `crun: the requested cgroup controller 'pids' is not available`.
+The platform resources upgrade can reset the build workflow templates to the target chart's version, which removes changes you made to them. If you patched those templates for your cluster, for example with the [`pids` cgroup fix](../on-your-environment.mdx#build-workflow-fails-with-cgroup-pids-error) from the On Your Environment troubleshooting, apply the patch again now. Otherwise agent builds fail with `crun: the requested cgroup controller 'pids' is not available`.
 
 ## Step 6: Upgrade the observability and evaluation extensions
 
@@ -267,7 +267,7 @@ done
 
 This does not redeploy the gateways. If Step 2 showed that the update keeps the Gateway Operator and gateway versions, continue with Step 8.
 
-If the update moves the Gateway Operator or the gateway, set the variables from the `gatewayRelease` block that Step 2 printed, then apply the operator CRDs and upgrade the operator as in [Step 6 of the v1.0.0 guide](./from-v1-0-0.mdx#step-6-upgrade-the-gateway-extensions-and-the-gateway-operator), with the `GW_REGISTRY_ARGS` from its [Step 1](./from-v1-0-0.mdx#step-1-set-variables-and-record-the-installation):
+If the update moves the Gateway Operator or the gateway, set these variables from the `gatewayRelease` block that Step 2 printed. Then apply the operator CRDs and upgrade the operator as in [Step 6 of the v1.0.0 guide](./from-v1-0-0.mdx#step-6-upgrade-the-gateway-extensions-and-the-gateway-operator), with the `GW_REGISTRY_ARGS` from its [Step 1](./from-v1-0-0.mdx#step-1-set-variables-and-record-the-installation):
 
 ```bash
 export GW_REGISTRY="registry.wso2.com/$PROJECT/sts"

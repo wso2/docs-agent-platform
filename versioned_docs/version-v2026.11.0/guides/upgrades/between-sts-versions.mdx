@@ -4,6 +4,9 @@ sidebar_label: Between STS versions
 description: Upgrade an existing STS installation, such as 2026.11.0 or one of its updates, to a newer update with Helm.
 ---
 
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
 This guide upgrades an existing short-term support (STS) installation of WSO2 Agent Manager to a newer version of the same STS release: from the release to an update, such as `2026.11.0` to `2026.11.0-u2`, or from one update to a later one. The same steps apply to every update, and you can skip updates: go straight from the version you run to the newest one.
 
 An update is published as Helm charts and images on `registry.wso2.com`. There is no new release bundle and no new `amctl`, so `amctl version` keeps showing the release version. Re-running the installer does not upgrade an existing installation, because it skips the charts that are already installed. Upgrade each installed chart instead, as this guide describes.
@@ -103,7 +106,12 @@ helm list -A -o json \
 
 The loop needs `jq`, and saves the files under a directory for each cluster context and namespace. In a multi-cluster installation, switch to each cluster's context with `kubectl config use-context` and run it again.
 
-Back up the Agent Manager database, and record its latest migration. The dump is the only way back to the version you run now. The quick-start PostgreSQL instance requires a password, which is stored in the `amp-postgresql` Secret:
+Back up the Agent Manager database, and record its latest migration. The dump is the only way back to the version you run now. Use the tab for the database your installation uses: the quick-start installer runs PostgreSQL in the cluster, and the [On Your Environment](../on-your-environment.mdx) guide connects Agent Manager to an external PostgreSQL.
+
+<Tabs groupId="amp-database">
+  <TabItem value="quick-start" label="Quick-start PostgreSQL" default>
+
+The quick-start PostgreSQL instance requires a password, which is stored in the `amp-postgresql` Secret:
 
 ```bash
 export PGPW="$(kubectl get secret amp-postgresql -n "$AMP_NS" -o jsonpath='{.data.password}' | base64 -d)"
@@ -115,7 +123,47 @@ kubectl exec -n "$AMP_NS" amp-postgresql-0 -- env PGPASSWORD="$PGPW" \
   "select max(id) from migration_history"
 ```
 
-Check that the dump file is not empty, and note the migration number. For an external database, use its own backup tooling. Test the restore in a separate database.
+  </TabItem>
+  <TabItem value="external" label="External PostgreSQL">
+
+The `amp` release stores the database connection in its `postgresql.external` values, and the password in the Secret those values name. Start a temporary PostgreSQL client pod in the cluster that reads both, so the password never appears on a command line. Use a `postgres` image whose major version is at least your server's, and the same one in Step 5:
+
+```bash
+DB="$(helm get values amp -n "$AMP_NS" -o json | jq -c '.postgresql.external')"
+kubectl apply -n "$AMP_NS" -f - <<YAML
+apiVersion: v1
+kind: Pod
+metadata:
+  name: amp-db-client
+spec:
+  restartPolicy: Never
+  containers:
+    - name: psql
+      image: postgres:16
+      command: ["sleep", "14400"]
+      env:
+        - {name: PGHOST, value: "$(jq -r .host <<<"$DB")"}
+        - {name: PGPORT, value: "$(jq -r '.port // 5432' <<<"$DB")"}
+        - {name: PGDATABASE, value: "$(jq -r .database <<<"$DB")"}
+        - {name: PGUSER, value: "$(jq -r .username <<<"$DB")"}
+        - {name: PGSSLMODE, value: "$(jq -r '.sslMode // "require"' <<<"$DB")"}
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: $(jq -r .existingSecret <<<"$DB")
+              key: $(jq -r '.existingSecretPasswordKey // "password"' <<<"$DB")
+YAML
+kubectl wait -n "$AMP_NS" --for=condition=Ready pod/amp-db-client --timeout=120s
+kubectl exec -n "$AMP_NS" amp-db-client -- pg_dump -Fc > upgrade-backup/ams-before-upgrade.dump
+kubectl exec -n "$AMP_NS" amp-db-client -- psql -tAc "select max(id) from migration_history"
+```
+
+The commands need `jq`. Keep the pod until the end of Step 5, which uses it again. It stops by itself after four hours. If it is gone, create it again with the same commands.
+
+  </TabItem>
+</Tabs>
+
+Check that the dump file is not empty, and note the migration number. Test the restore in a separate database.
 
 Back up each gateway's controller data and its encryption key Secret. The loop covers every namespace that contains an APIGateway, egress gateways included:
 
@@ -163,6 +211,9 @@ helm upgrade amp "$REG/wso2-agent-manager" \
 
 The `amp-db-migration` post-upgrade hook applies the update's database migrations. Kubernetes deletes the job 300 seconds after it finishes, so read its logs right away:
 
+<Tabs groupId="amp-database">
+  <TabItem value="quick-start" label="Quick-start PostgreSQL" default>
+
 ```bash
 kubectl logs -n "$AMP_NS" job/amp-db-migration | grep 'dbmigrations:'
 kubectl exec -n "$AMP_NS" amp-postgresql-0 -- env PGPASSWORD="$PGPW" \
@@ -170,7 +221,21 @@ kubectl exec -n "$AMP_NS" amp-postgresql-0 -- env PGPASSWORD="$PGPW" \
   "select max(id) from migration_history"
 ```
 
+  </TabItem>
+  <TabItem value="external" label="External PostgreSQL">
+
+```bash
+kubectl logs -n "$AMP_NS" job/amp-db-migration | grep 'dbmigrations:'
+kubectl exec -n "$AMP_NS" amp-db-client -- psql -tAc "select max(id) from migration_history"
+kubectl delete pod amp-db-client -n "$AMP_NS"
+```
+
+  </TabItem>
+</Tabs>
+
 The log ends with `dbmigrations:migration completed`, and its `latest` value matches the query result. If the update has no new migrations, the number is the same as the one you recorded in Step 3. If the job fails, the transaction leaves the database at the Step 3 number. Fix the cause, usually database connectivity or credentials, and rerun the same `helm upgrade amp` command.
+
+The platform resources upgrade replaces the build workflow templates with the target chart's. If you patched those templates for your cluster, for example with the [`pids` cgroup fix](../on-your-environment.mdx#build-workflow-fails-with-cgroup-pids-error) from the On Your Environment troubleshooting, apply the patch again now. Otherwise agent builds fail with `crun: the requested cgroup controller 'pids' is not available`.
 
 ## Step 6: Upgrade the observability and evaluation extensions
 
@@ -252,7 +317,10 @@ Do not mark the upgrade complete because Helm reported success.
 There is no chart-only downgrade after a database migration. Keep the installation in maintenance mode.
 
 1. Stop the Agent Manager API by scaling its Deployment to zero.
-2. Restore the database:
+2. Restore the database. For an external database, first create the `amp-db-client` pod as in Step 3:
+
+   <Tabs groupId="amp-database">
+     <TabItem value="quick-start" label="Quick-start PostgreSQL" default>
 
    ```bash
    export PGPW="$(kubectl get secret amp-postgresql -n "$AMP_NS" -o jsonpath='{.data.password}' | base64 -d)"
@@ -260,6 +328,19 @@ There is no chart-only downgrade after a database migration. Keep the installati
      pg_restore -U agentmanager -d agentmanager --clean --if-exists \
      < upgrade-backup/ams-before-upgrade.dump
    ```
+
+     </TabItem>
+     <TabItem value="external" label="External PostgreSQL">
+
+   ```bash
+   kubectl exec -i -n "$AMP_NS" amp-db-client -- \
+     sh -c 'pg_restore -d "$PGDATABASE" --clean --if-exists --no-owner' \
+     < upgrade-backup/ams-before-upgrade.dump
+   kubectl delete pod amp-db-client -n "$AMP_NS"
+   ```
+
+     </TabItem>
+   </Tabs>
 
 3. Roll back the Agent Manager, extension, and platform Thunder releases with `helm rollback` to the revisions recorded in Step 3. The gateway extension's bootstrap job also runs on rollback and needs Agent Manager to be reachable. If it fails, rerun the rollback.
 4. If you upgraded the Gateway Operator in Step 7, roll it back too, and restore each redeployed gateway's controller data from its Step 3 backup.

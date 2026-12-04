@@ -16,9 +16,7 @@ The commands use the quick-start release names and namespaces. Substitute the na
 | --- | --- | --- |
 | Agent Manager charts and images | Every Agent Manager chart moves to the update's version. | Upgrade every installed chart, in the order of this guide, with the exact version. |
 | Agent Manager database | The update can add database migrations. They run in one transaction during the Agent Manager upgrade, and the previous version may refuse to start against a migrated database. | Back up the database first (Step 3). A chart rollback alone cannot restore the previous version. |
-| Running gateways | Upgrading Agent Manager restarts it. Existing gateways keep running, but after Agent Manager reconnects, a gateway can reject agents' existing API keys with `401 Valid API key required`. | Restart each gateway controller after the upgrade (Step 8). |
 | Dependency versions | An update can move a dependency, such as the API Platform gateway, the Gateway Operator, OpenChoreo, or ThunderID. | Compare the versions in Step 2. Upgrade only the dependencies whose version changes. |
-| Platform Thunder bootstrap | The bootstrap runs only at install time, so permissions, clients, and settings that an update adds to it are not applied to an existing installation. | See [Troubleshooting](#troubleshooting) if a Console page is missing after the upgrade. |
 
 ## Prerequisites
 
@@ -27,7 +25,7 @@ The commands use the quick-start release names and namespaces. Substitute the na
 - Helm 3.14 or later, for `--reset-then-reuse-values`.
 - `kubectl` access to every cluster that runs an Agent Manager component.
 - Your [registry credentials](../install-with-a-wso2-subscription.mdx#get-your-registry-credentials) for `registry.wso2.com`.
-- A maintenance window. Agent Manager restarts during the upgrade, and each gateway is unavailable for a short time while its controller restarts.
+- A maintenance window. Agent Manager restarts during the upgrade, and a gateway is unavailable for a short time if the update redeploys it.
 
 ## Step 1: Set variables and sign in
 
@@ -143,7 +141,7 @@ helm upgrade amp-thunder-extension "$REG/wso2-amp-thunder-extension" \
 kubectl get pods -n amp-thunder -o jsonpath='{..image}' | tr ' ' '\n' | sort -u
 ```
 
-The extension's bootstrap job runs only at install time, so this upgrade does not change existing Thunder users, clients, roles, or resource servers. Check Console sign-in before you continue.
+Check Console sign-in before you continue.
 
 ## Step 5: Upgrade platform resources, then Agent Manager
 
@@ -217,27 +215,9 @@ kubectl --context "$GATEWAY_CONTEXT" patch apigateway "<gateway-name>" -n "<gate
   "{\"spec\":{\"infrastructure\":{\"annotations\":{\"upgrade.amp.wso2.com/gateway-version\":\"$GW_VERSION\"}}}}"
 ```
 
-If the update's release notes say the new gateway needs a controller database step, run it before you redeploy that gateway. A redeployed gateway restarts its controller, so you can skip it in Step 8.
+If the update's release notes say the new gateway needs a controller database step, run it before you redeploy that gateway.
 
-## Step 8: Restart each gateway controller
-
-The running gateways were not restarted, but Agent Manager was. When Agent Manager reconnects to a gateway, the gateway can drop agents' API keys from memory, even though they are still in its database. Every call then fails with `401 Valid API key required`. Restarting the controller reloads the keys from its database.
-
-Restart the controller of every gateway, one at a time, egress gateways included:
-
-```bash
-for GW_NS in $(kubectl --context "$GATEWAY_CONTEXT" get apigateways -A \
-    -o jsonpath='{range .items[*]}{.metadata.namespace}{"\n"}{end}' | sort -u); do
-  GWC=$(kubectl --context "$GATEWAY_CONTEXT" get deploy -n "$GW_NS" -o name | grep gateway-controller)
-  kubectl --context "$GATEWAY_CONTEXT" rollout restart -n "$GW_NS" "$GWC"
-  kubectl --context "$GATEWAY_CONTEXT" rollout status -n "$GW_NS" "$GWC" --timeout=300s
-  kubectl --context "$GATEWAY_CONTEXT" logs -n "$GW_NS" "$GWC" | grep -E 'Loaded API keys|Control plane connection established'
-done
-```
-
-For each gateway, the logs show the number of API keys loaded, which matches the count before the upgrade, and that the connection to Agent Manager is established.
-
-## Step 9: Verify existing workloads
+## Step 8: Verify existing workloads
 
 | Check | Command or action | Expected result |
 | --- | --- | --- |
@@ -257,13 +237,11 @@ Do not mark the upgrade complete because Helm reported success.
 
 | Symptom | Cause and action |
 | --- | --- |
-| Agent invocations return `401 Valid API key required` with API keys that worked before the upgrade | The gateway dropped the keys from memory when Agent Manager restarted. Restart its controller as in Step 8. |
 | `helm upgrade` installs the release instead of the update, or reports no change | `--version` was missing or wrong. Rerun the command with the exact update version. |
 | Helm fails with `401 Unauthorized` | Helm is not signed in to `registry.wso2.com`. Run the `helm registry login` command from Step 1 again. |
 | Pods report `ImagePullBackOff` | The pull Secret in the pod's namespace holds an expired or revoked token. Update `wso2-registry-credentials` (Agent Manager images) or `wso2-gateway-registry-credentials` (gateway images) with a current token. |
 | Agent Manager images remain at the previous version | An explicit image tag override in your values pins the old version. Remove it and rerun the upgrade. |
 | Migration job fails | Read the job logs before the 300-second cleanup. Fix the cause and rerun `helm upgrade amp`. The database stays at the Step 3 migration. |
-| A Console page that the update adds is missing, and its API returns `403 insufficient permissions` | The update added permissions to the platform Thunder bootstrap, which runs only at install time, so your roles do not have them. Check the update's release notes for the permissions to add to the `amp` resource server in Thunder and to grant to your roles. Sign out and sign in again afterwards. |
 | OpenChoreo calls return empty lists or `403` after a dependency upgrade | The OpenChoreo plane upgrade reverted the `client_id` entitlement patch. Re-apply it as described in [Upgrade platform dependencies](./platform-dependencies.mdx#re-apply-the-client_id-entitlement-patch). |
 
 ## Recovery to the previous version
@@ -282,6 +260,5 @@ There is no chart-only downgrade after a database migration. Keep the installati
 
 3. Roll back the Agent Manager, extension, and platform Thunder releases with `helm rollback` to the revisions recorded in Step 3. The gateway extension's bootstrap job also runs on rollback and needs Agent Manager to be reachable. If it fails, rerun the rollback.
 4. If you upgraded the Gateway Operator in Step 7, roll it back too, and restore each redeployed gateway's controller data from its Step 3 backup.
-5. Restart each gateway controller as in Step 8.
 
-Restoring the database discards writes made after the backup. Repeat the Step 9 checks before you resume service.
+Restoring the database discards writes made after the backup. Repeat the Step 8 checks before you resume service.

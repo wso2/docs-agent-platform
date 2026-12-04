@@ -73,11 +73,13 @@ Print the Gateway Operator, gateway chart, and gateway image versions that the t
 helm show values "$REG/wso2-amp-api-platform-gateway-extension" --version "$VERSION" \
   | grep -A3 '^gatewayRelease:'
 helm list -n "$DP_NS" --kube-context "$GATEWAY_CONTEXT" | grep gateway-operator
+helm get values gateway-operator -n "$DP_NS" --kube-context "$GATEWAY_CONTEXT" \
+  | grep -E 'chartVersion|tag:'
 kubectl --context "$GATEWAY_CONTEXT" get pods -A -o jsonpath='{..image}' \
   | tr ' ' '\n' | grep -E 'gateway-(controller|runtime):' | sort -u
 ```
 
-If the target's `operatorVersion` matches the installed `gateway-operator` chart, and its `imageVersion` matches the image tags your gateways run, the update does not change the gateway. Step 7 tells you what to do if they differ.
+The update does not change the gateway when all three pins match: `operatorVersion` matches the installed `gateway-operator` chart, `chartVersion` matches the operator's `chartVersion` value, and `imageVersion` matches the operator's image `tag` values and the image tags your gateways run. If any of them differs, Step 7 tells you what to do.
 
 Read the update's release notes for any other dependency it moves, such as OpenChoreo, an observability module, or an environment's ThunderID. If one moves, upgrade it as described in [Upgrade platform dependencies](./platform-dependencies.mdx) before Step 4, and leave every other dependency as it is.
 
@@ -89,16 +91,17 @@ Save each release's history and user-supplied values. These files can contain cr
 
 ```bash
 umask 077
-mkdir -p upgrade-backup
+CTX="$(kubectl config current-context)"
 helm list -A -o json \
   | jq -r '.[] | "\(.name) \(.namespace)"' \
   | while read -r release ns; do
-      helm history "$release" -n "$ns" > "upgrade-backup/$release-history.txt"
-      helm get values "$release" -n "$ns" -o yaml > "upgrade-backup/$release-user-values.yaml"
+      mkdir -p "upgrade-backup/$CTX/$ns"
+      helm history "$release" -n "$ns" > "upgrade-backup/$CTX/$ns/$release-history.txt"
+      helm get values "$release" -n "$ns" -o yaml > "upgrade-backup/$CTX/$ns/$release-user-values.yaml"
     done
 ```
 
-The loop needs `jq`. In a multi-cluster installation, run it against each cluster with `--kube-context`.
+The loop needs `jq`, and saves the files under a directory for each cluster context and namespace. In a multi-cluster installation, switch to each cluster's context with `kubectl config use-context` and run it again.
 
 Back up the Agent Manager database, and record its latest migration. The dump is the only way back to the version you run now. The quick-start PostgreSQL instance requires a password, which is stored in the `amp-postgresql` Secret:
 
@@ -208,11 +211,11 @@ export GW_VERSION="<chartVersion>"
 export GW_IMAGE_VERSION="<imageVersion>"
 ```
 
-Upgrading the operator does not redeploy existing gateways. Redeploy each one by changing its spec, one gateway at a time, and invoke an agent through it before you start the next:
+Upgrading the operator does not redeploy existing gateways. Redeploy each one by changing its spec, one gateway at a time, and invoke an agent through it before you start the next. The annotation value names both the chart and the image version, so the spec changes even when an update moves only one of them:
 
 ```bash
 kubectl --context "$GATEWAY_CONTEXT" patch apigateway "<gateway-name>" -n "<gateway-namespace>" --type=merge -p \
-  "{\"spec\":{\"infrastructure\":{\"annotations\":{\"upgrade.amp.wso2.com/gateway-version\":\"$GW_VERSION\"}}}}"
+  "{\"spec\":{\"infrastructure\":{\"annotations\":{\"upgrade.amp.wso2.com/gateway-version\":\"$GW_VERSION-$GW_IMAGE_VERSION\"}}}}"
 ```
 
 If the update's release notes say the new gateway needs a controller database step, run it before you redeploy that gateway.

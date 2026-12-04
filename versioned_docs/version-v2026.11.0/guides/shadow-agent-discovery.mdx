@@ -164,11 +164,10 @@ Fill in the form:
 
 | Field | When to use it |
 |---|---|
-| **Session token (optional)** | The access key is a temporary credential from AWS STS. Enter the session token that came with it. |
-| **Role to assume (optional)** | Agent Manager should read through a cross-account read-only role, such as `arn:aws:iam::123456789012:role/AmpShadowDiscovery`. The access key is then used only to call [STS AssumeRole](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html). Attach the read-only policy above to the role, and allow the key's user `sts:AssumeRole` on it. When you enter a role, the **AWS STS** endpoint of each region appears under the field. |
-| **External ID (optional)** | The role's trust policy requires an [external ID](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_third-party.html). |
+| **Session token (optional)** | The access key is a [temporary credential](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_use-resources.html) from AWS STS. Enter the session token that came with it. |
+| **Role to assume (optional)** | Agent Manager should read through a [cross-account](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_aws-accounts.html) read-only role, such as `arn:aws:iam::123456789012:role/AmpShadowDiscovery`. The access key is then used only to call [STS AssumeRole](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html). Attach the read-only policy above to the role, and allow the key's user `sts:AssumeRole` on it. Agent Manager does not send an external ID, so the role's trust policy must not require one (an `sts:ExternalId` condition). When you enter a role, the **AWS STS** endpoint of each region appears under the field. |
 
-![Advanced configuration of the Amazon Bedrock form with a role to assume, an external ID, and the AWS STS endpoints](../img/shadow-agent-discovery/bedrock-advanced-configuration.png)
+![Advanced configuration of the Amazon Bedrock form with a session token, a role to assume, and the AWS STS endpoints](../img/shadow-agent-discovery/bedrock-advanced-configuration.png)
 
 A scan does not read:
 
@@ -190,7 +189,7 @@ Agent Manager uses the key only to get a short-lived access token from Google, a
 
 Fill in the form:
 
-1. Under **Project IDs**, enter each Google Cloud project ID and press **Enter** after each one.
+1. Under **Project IDs**, enter each Google Cloud [project ID](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects#identifiers) and press **Enter** after each one.
 2. Keep **Find every location automatically** selected to scan every location where Agent Runtime and the Agent Registry are available to each project. To scan only some locations, clear it and enter the **Locations**, such as `us-central1`. Finding every location makes a scan of this connector take longer, because it checks each location.
 3. Paste the contents of the key file into **Service account key (JSON)**.
 4. Under **Services to scan**, clear **Scan Agent Runtime engines** or **Scan the Agent Registry** if you do not want to list that kind of agent. Both are selected by default, and at least one is required.
@@ -211,7 +210,7 @@ Shadow Agent Discovery lists the agents in your [Microsoft Foundry](https://lear
 
 Agent Manager signs in to Azure as an app. Set up the app in Microsoft Entra ID and give it read-only access:
 
-1. [Register an app](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) in Microsoft Entra ID, and add a client secret to it. Note the app's directory (tenant) ID, its application (client) ID, and the client secret value. You enter them in the form.
+1. [Register an app](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) in Microsoft Entra ID, and [add a client secret](https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-credentials) to it. Note the app's [directory (tenant) ID](https://learn.microsoft.com/en-us/entra/fundamentals/how-to-find-tenant), its application (client) ID, and the client secret value. You enter them in the form.
 2. Create a [custom role](https://learn.microsoft.com/en-us/azure/role-based-access-control/custom-roles) from the following JSON. The built-in Azure roles do not fit: the **Reader** role cannot read agents, and the **Foundry User** role can also create, delete, and run agents.
 
     ```json
@@ -241,7 +240,7 @@ In Azure, permission to read agents also allows reading their threads and messag
 Fill in the form:
 
 1. Enter the **Directory (tenant) ID**, **Application (client) ID**, and **Client secret** of the app.
-2. Keep **Scan every subscription the app can read** selected, or clear it and enter the **Subscription IDs** to scan.
+2. Keep **Scan every subscription the app can read** selected, or clear it and enter the **Subscription IDs** to scan. See [Get subscription and tenant IDs in the Azure portal](https://learn.microsoft.com/en-us/azure/azure-portal/get-subscription-tenant-id).
 3. Keep **Also list classic agents (retires 31 March 2027)** selected to also list classic agents.
 
 ![Microsoft Foundry source form with the tenant ID, client ID, client secret, and scan options](../img/shadow-agent-discovery/foundry-form.png)
@@ -319,12 +318,11 @@ A GitHub source finds agents in the code of the repositories of a GitHub organiz
 
 1. To scan private repositories, create a [GitHub token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) with read-only access to them. The command asks for it when it runs.
 2. On the **Sources** tab, click **Add source**, then click **GitHub** under **Source code repositories**.
-3. Enter the **Organization or user account**.
+3. Enter the **Organization or user account**. Only organizations and user accounts on github.com can be scanned. Self-hosted GitHub servers (GitHub Enterprise Server and GHE.com) are not supported.
 4. Enter the **Repositories** to scan and press **Enter** after each one, or select **Scan every repository**.
 5. Check what to scan:
     - **Include private repositories** is selected by default. Clear it to scan only public repositories.
     - **Also read CI pipeline definitions** is selected by default. It also reads the GitHub Actions workflows in `.github/workflows`.
-    - For GitHub Enterprise, open **Self-hosted server** and set **GitHub API URL**: `https://HOST/api/v3` for GitHub Enterprise Server, or `https://api.SUBDOMAIN.ghe.com` for GitHub Enterprise Cloud with data residency.
 6. Under **Scan command**, next to the form, turn on the options you need. Both are off by default.
     - **AI-enhanced detection**: your own LLM checks the matches that the detection rules cannot prove.
     - **Upload results directly**: the command uploads its results to Agent Manager when it ends. Without it, you upload the results file in the Console.

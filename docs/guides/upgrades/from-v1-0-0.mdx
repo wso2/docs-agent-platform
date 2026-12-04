@@ -302,19 +302,20 @@ mkdir -p "$GW_DIR"
 GWC=$(kubectl --context "$GATEWAY_CONTEXT" get deploy -n "$GW_NS" -o name | grep gateway-controller)
 ```
 
-For a WSO2 subscription, check that this gateway can pull its new version before you stop the controller. Skip the check for the community release, whose gateway comes from `ghcr.io` without credentials. The redeploy at the end of this step pulls the gateway chart in the operator namespace and the gateway images in `$GW_NS`, both with `wso2-gateway-registry-credentials`. If a pull fails after the database is upgraded, the 1.2.1 controller restarts on a database it cannot read, and the gateway stays down until the pull is fixed. The check reads the chart with the `username` and `password` from the operator namespace's Secret, in a temporary Helm registry configuration, so it tests the credentials the operator uses and not your own Helm sign-in. It then starts two short-lived pods that only pull the images, and deletes them:
+For a WSO2 subscription, check that this gateway can pull its new version before you stop the controller. Skip the check for the community release, whose gateway comes from `ghcr.io` without credentials. The redeploy at the end of this step pulls the gateway chart in the operator namespace and the gateway images in `$GW_NS`, both with `wso2-gateway-registry-credentials`. If a pull fails after the database is upgraded, the 1.2.1 controller restarts on a database it cannot read, and the gateway stays down until the pull is fixed. The check reads the chart with the `username` and `password` from the operator namespace's Secret, written to a temporary Helm registry configuration, so it tests the credentials the operator uses and not your own Helm sign-in. It does not sign in, so your saved registry credentials are not changed. It then starts two short-lived pods that only pull the images, and deletes them:
 
 ```bash
 ok=true
 reg_cfg="$(mktemp -d)"
 gw_user=$(kubectl --context "$GATEWAY_CONTEXT" get secret wso2-gateway-registry-credentials -n "$DP_NS" \
   -o jsonpath='{.data.username}' | base64 -d)
-kubectl --context "$GATEWAY_CONTEXT" get secret wso2-gateway-registry-credentials -n "$DP_NS" \
-  -o jsonpath='{.data.password}' | base64 -d \
-  | helm registry login "${GW_REGISTRY%%/*}" --registry-config "$reg_cfg/config.json" \
-    --username "$gw_user" --password-stdin >/dev/null \
-  && helm show chart "oci://$GW_REGISTRY/helm-charts/gateway" --version "$GW_VERSION" \
-    --registry-config "$reg_cfg/config.json" >/dev/null || ok=false
+gw_pass=$(kubectl --context "$GATEWAY_CONTEXT" get secret wso2-gateway-registry-credentials -n "$DP_NS" \
+  -o jsonpath='{.data.password}' | base64 -d)
+printf '{"auths":{"%s":{"auth":"%s"}}}' "${GW_REGISTRY%%/*}" \
+  "$(printf '%s:%s' "$gw_user" "$gw_pass" | base64 | tr -d '\n')" > "$reg_cfg/config.json"
+unset gw_pass
+helm show chart "oci://$GW_REGISTRY/helm-charts/gateway" --version "$GW_VERSION" \
+  --registry-config "$reg_cfg/config.json" >/dev/null || ok=false
 rm -rf "$reg_cfg"
 for ns in "$DP_NS" "$GW_NS"; do
   keys=$(kubectl --context "$GATEWAY_CONTEXT" get secret wso2-gateway-registry-credentials -n "$ns" \
@@ -335,7 +336,7 @@ for i in $(seq 60); do
     pull-check-gateway-controller pull-check-gateway-runtime -o jsonpath=\
 '{range .items[*]}{.metadata.name} {.status.containerStatuses[0].imageID} {.status.containerStatuses[0].state.waiting.reason}{"\n"}{end}')
   echo "$s" | grep -qE 'ErrImagePull|ImagePullBackOff|InvalidImageName' && { echo "$s"; break; }
-  [ "$(echo "$s" | awk '$2 ~ /@sha256:/' | wc -l)" -eq 2 ] && { pulled=true; break; }
+  [ "$(echo "$s" | awk '$2 ~ /(^|@)sha256:/' | wc -l)" -eq 2 ] && { pulled=true; break; }
   sleep 5
 done
 kubectl --context "$GATEWAY_CONTEXT" delete pod -n "$GW_NS" \
@@ -466,7 +467,7 @@ Do not mark the upgrade complete because Helm reported success.
 | WSO2 Subscription: Agent Manager pods report `ImagePullBackOff` for an image under `registry.wso2.com/<project>/` without `sts` | The release kept the v1.0.0 `global.ampImageRegistry`. Once the failed upgrade finishes, rerun it with `"${AMP_IMAGE_ARGS[@]}"`. |
 | An agent's LLM calls return `401` through an LLM proxy created after the upgrade | The new LLM proxy expects the API key header set in its LLM Service Provider, and the agent sends `API-Key`. Send the header that the agent's LLM configuration shows in the Console. |
 | WSO2 Subscription: pods report `ImagePullBackOff` | The pod's namespace lacks `wso2-registry-credentials` (Agent Manager images) or `wso2-gateway-registry-credentials` (gateway images). Create it as in Step 1. For agent workloads, check the node's registry credentials (see Prerequisites). |
-| WSO2 Subscription: an APIGateway stays `Programmed=False` and the operator cannot pull the gateway chart | The operator namespace lacks `wso2-gateway-registry-credentials`, or the Secret has no `username` and `password` keys. Recreate it as in Step 1. If the operator reports the chart `not found`, `GW_REGISTRY` names a project that does not hold the gateway. Set it to one that does by running the Step 1 block again, so `GW_REGISTRY_ARGS` uses it too. Then run the Step 6 operator upgrade again, and patch the APIGateway annotation again as in Step 7. |
+| WSO2 Subscription: an APIGateway stays `Programmed=False` and the operator cannot pull the gateway chart | The operator namespace lacks `wso2-gateway-registry-credentials`, or the Secret has no `username` and `password` keys. Recreate it as in Step 1. If the operator reports the chart `not found`, `GW_REGISTRY` names a project that does not hold the gateway. Set it to one that does by running the Step 1 block again, so `GW_REGISTRY_ARGS` uses it too. Then run the Step 6 operator upgrade again, and repeat the Step 7 patch with a new annotation value, because the operator redeploys only when the spec changes. |
 | OpenChoreo calls return empty lists or `403` | The plane upgrade reverted the `client_id` entitlement patch. Re-apply it as described in [Upgrade platform dependencies](./platform-dependencies.mdx). |
 
 ## Recovery to v1.0.0

@@ -1,0 +1,348 @@
+---
+title: Upgrade to a newer STS version
+sidebar_label: Between STS versions
+description: Upgrade an existing STS installation, such as 2026.11.0 or one of its updates, to a newer update with Helm.
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+This guide upgrades an existing short-term support (STS) installation of WSO2 Agent Manager to a newer version of the same STS release: from the release to an update, such as `2026.11.0` to `2026.11.0-u2`, or from one update to a later one. The same steps apply to every update, and you can skip updates: go straight from the version you run to the newest one.
+
+An update is published as Helm charts and images on `registry.wso2.com`. There is no new release bundle and no new `amctl`, so `amctl version` keeps showing the release version. Re-running the installer does not upgrade an existing installation, because it skips the charts that are already installed. Upgrade each installed chart instead, as this guide describes.
+
+The commands use the quick-start release names and namespaces. Substitute the names from your installation, and repeat the gateway steps for every gateway in every organization and environment, including the `<org>-<env>-egress` gateway of an environment with a separate egress gateway. To upgrade from v1.0.0, use [Upgrade from v1.0.0](./from-v1-0-0.mdx) instead.
+
+## What an update changes
+
+| Change | Impact | Required action |
+| --- | --- | --- |
+| Agent Manager charts and images | Every Agent Manager chart moves to the update's version. | Upgrade every installed chart, in the order of this guide, with the exact version. |
+| Agent Manager database | The update can add database migrations. They run in one transaction during the Agent Manager upgrade, and the previous version may refuse to start against a migrated database. | Back up the database first (Step 3). A chart rollback alone cannot restore the previous version. |
+| Dependency versions | An update can move a dependency, such as the API Platform gateway, the Gateway Operator, OpenChoreo, or ThunderID. | Compare the versions in Step 2. Upgrade only the dependencies whose version changes. |
+
+## Prerequisites
+
+- An Agent Manager STS installation that runs a version earlier than the target. Find the installed version with `helm list -n wso2-amp`.
+- The target version. To see the published versions, see [List the Published Versions](../install-with-a-wso2-subscription.mdx#list-the-published-versions). Upgrade to the newest one, unless WSO2 asks you to install a particular one.
+- Helm 3.14 or later, for `--reset-then-reuse-values`.
+- `kubectl` access to every cluster that runs an Agent Manager component.
+- Your [registry credentials](../install-with-a-wso2-subscription.mdx#get-your-registry-credentials) for `registry.wso2.com`.
+- A maintenance window. Agent Manager restarts during the upgrade, and a gateway is unavailable for a short time if the update redeploys it.
+
+## Step 1: Set variables and sign in
+
+```bash
+export PROJECT="<project>"
+export VERSION="<target-version>"
+export REG="oci://registry.wso2.com/$PROJECT/sts/helm-charts"
+export AMP_NS="wso2-amp"
+export DP_NS="openchoreo-data-plane"
+export GATEWAY_CONTEXT="<gateway-cluster-context>"
+```
+
+Replace these placeholders:
+
+- `<project>`: `wso2-agent-manager` for a subscription, or `wso2-agent-manager-evaluations` for an evaluation. Use the project your installation already uses.
+- `<target-version>`: the version to upgrade to, such as `2026.11.0-u2`. Always name the exact version. Helm treats an update as a pre-release of the release, so without `--version` it resolves to the release and never to an update.
+- `<gateway-cluster-context>`: the Kubernetes context of the cluster that runs the Gateway Operator and your gateways. On a single-cluster installation, this is the output of `kubectl config current-context`.
+
+Read your registry credentials without storing them in the shell history, and sign Helm in to the registry. Quote the username wherever you use it, because registry usernames can contain `$`:
+
+```bash
+printf 'Registry username: '; read -r AMP_REGISTRY_USERNAME
+printf 'Registry token: '; read -rs AMP_REGISTRY_PASSWORD; echo
+printf '%s' "$AMP_REGISTRY_PASSWORD" | helm registry login registry.wso2.com \
+  --username "$AMP_REGISTRY_USERNAME" --password-stdin
+helm show chart "$REG/wso2-agent-manager" --version "$VERSION"
+```
+
+The last command prints the target chart. If it fails with `not found`, check `VERSION` and `PROJECT`.
+
+The `wso2-registry-credentials` and `wso2-gateway-registry-credentials` pull Secrets from the installation stay in place. If you created a new registry token since the installation, update both Secrets with the new token, as in [Step 1 of the v1.0.0 guide](./from-v1-0-0.mdx#sign-in-and-create-the-pull-secrets).
+
+## Step 2: Record the installation and compare versions
+
+Record each Helm release, its chart version, and every APIGateway:
+
+```bash
+helm list -A
+kubectl --context "$GATEWAY_CONTEXT" get apigateways -A
+```
+
+Print the Gateway Operator, gateway chart, and gateway image versions that the target pins, and the ones your gateways run:
+
+```bash
+helm show values "$REG/wso2-amp-api-platform-gateway-extension" --version "$VERSION" \
+  | grep -A3 '^gatewayRelease:'
+helm list -n "$DP_NS" --kube-context "$GATEWAY_CONTEXT" | grep gateway-operator
+helm get values gateway-operator -n "$DP_NS" --kube-context "$GATEWAY_CONTEXT" \
+  | grep -E 'chartVersion|tag:'
+kubectl --context "$GATEWAY_CONTEXT" get pods -A -o jsonpath='{..image}' \
+  | tr ' ' '\n' | grep -E 'gateway-(controller|runtime):' | sort -u
+```
+
+Compare the three pins. `operatorVersion` must match the installed `gateway-operator` chart, and `chartVersion` must match the operator's `chartVersion` value. `imageVersion` must match the operator's image `tag` values and the image tags your gateways run. When all three match, the update does not change the gateway. If any of them differs, Step 7 tells you what to do.
+
+Read the update's release notes for any other dependency it moves, such as OpenChoreo, an observability module, or an environment's ThunderID. If one moves, upgrade it as described in [Upgrade platform dependencies](./platform-dependencies.mdx) before Step 4, and leave every other dependency as it is.
+
+## Step 3: Back up
+
+Pause deployments, promotions, and configuration changes for the maintenance window.
+
+Save each release's history and user-supplied values. These files can contain credentials, so keep them out of source control:
+
+```bash
+umask 077
+CTX="$(kubectl config current-context)"
+helm list -A -o json \
+  | jq -r '.[] | "\(.name) \(.namespace)"' \
+  | while read -r release ns; do
+      mkdir -p "upgrade-backup/$CTX/$ns"
+      helm history "$release" -n "$ns" > "upgrade-backup/$CTX/$ns/$release-history.txt"
+      helm get values "$release" -n "$ns" -o yaml > "upgrade-backup/$CTX/$ns/$release-user-values.yaml"
+    done
+```
+
+The loop needs `jq`, and saves the files under a directory for each cluster context and namespace. In a multi-cluster installation, switch to each cluster's context with `kubectl config use-context` and run it again.
+
+Back up the Agent Manager database, and record its latest migration. The dump is the only way back to the version you run now. Use the tab for the database your installation uses: the quick-start installer runs PostgreSQL in the cluster, and the [On Your Environment](../on-your-environment.mdx) guide connects Agent Manager to an external PostgreSQL.
+
+<Tabs groupId="amp-database">
+  <TabItem value="quick-start" label="Quick-start PostgreSQL" default>
+
+The quick-start PostgreSQL instance requires a password, which is stored in the `amp-postgresql` Secret:
+
+```bash
+export PGPW="$(kubectl get secret amp-postgresql -n "$AMP_NS" -o jsonpath='{.data.password}' | base64 -d)"
+kubectl exec -n "$AMP_NS" amp-postgresql-0 -- env PGPASSWORD="$PGPW" \
+  pg_dump -U agentmanager -d agentmanager -Fc \
+  > upgrade-backup/ams-before-upgrade.dump
+kubectl exec -n "$AMP_NS" amp-postgresql-0 -- env PGPASSWORD="$PGPW" \
+  psql -U agentmanager -d agentmanager -tc \
+  "select max(id) from migration_history"
+```
+
+  </TabItem>
+  <TabItem value="external" label="External PostgreSQL">
+
+The `amp` release stores the database connection in its `postgresql.external` values, and the password in the Secret those values name. Start a temporary PostgreSQL client pod in the cluster that reads both, so the password never appears on a command line. Use a `postgres` image whose major version is at least your server's, from your registry mirror if the cluster cannot reach Docker Hub:
+
+```bash
+DB="$(helm get values amp -n "$AMP_NS" -o json | jq -c '.postgresql.external')"
+kubectl apply -n "$AMP_NS" -f - <<YAML
+apiVersion: v1
+kind: Pod
+metadata:
+  name: amp-db-client
+spec:
+  restartPolicy: Never
+  containers:
+    - name: psql
+      image: postgres:16
+      command: ["sleep", "14400"]
+      env:
+        - {name: PGHOST, value: "$(jq -r .host <<<"$DB")"}
+        - {name: PGPORT, value: "$(jq -r '.port // 5432' <<<"$DB")"}
+        - {name: PGDATABASE, value: "$(jq -r .database <<<"$DB")"}
+        - {name: PGUSER, value: "$(jq -r .username <<<"$DB")"}
+        - {name: PGSSLMODE, value: "$(jq -r '.sslMode // "require"' <<<"$DB")"}
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: $(jq -r .existingSecret <<<"$DB")
+              key: $(jq -r '.existingSecretPasswordKey // "password"' <<<"$DB")
+YAML
+kubectl wait -n "$AMP_NS" --for=condition=Ready pod/amp-db-client --timeout=120s
+kubectl exec -n "$AMP_NS" amp-db-client -- pg_dump -Fc > upgrade-backup/ams-before-upgrade.dump
+kubectl exec -n "$AMP_NS" amp-db-client -- psql -tAc "select max(id) from migration_history"
+```
+
+The commands need `jq`. Keep the pod until the end of Step 5, which uses it again. It stops by itself after four hours. If it is gone, create it again with the same commands.
+
+  </TabItem>
+</Tabs>
+
+Check that the dump file is not empty, and note the migration number. Test the restore in a separate database.
+
+Back up each gateway's controller data and its encryption key Secret. The loop covers every namespace that contains an APIGateway, egress gateways included:
+
+```bash
+for GW_NS in $(kubectl --context "$GATEWAY_CONTEXT" get apigateways -A \
+    -o jsonpath='{range .items[*]}{.metadata.namespace}{"\n"}{end}' | sort -u); do
+  GWC=$(kubectl --context "$GATEWAY_CONTEXT" get deploy -n "$GW_NS" -o name | grep gateway-controller)
+  kubectl --context "$GATEWAY_CONTEXT" exec -n "$GW_NS" "$GWC" -- tar cf - -C /app data \
+    > "upgrade-backup/gw-data-$GW_NS.tar"
+  kubectl --context "$GATEWAY_CONTEXT" get secret gateway-encryption-keys -n "$GW_NS" -o yaml \
+    > "upgrade-backup/gw-encryption-keys-$GW_NS.yaml"
+done
+ls -l upgrade-backup/gw-*
+```
+
+Each `gw-data-*.tar` file must be larger than zero bytes. Also back up the platform Thunder database with its own tooling, because Step 4 upgrades the platform Thunder extension.
+
+Record a baseline: invoke representative agents with their existing API keys, and note existing traces and monitor results.
+
+## Step 4: Upgrade the platform Thunder extension
+
+```bash
+helm upgrade amp-thunder-extension "$REG/wso2-amp-thunder-extension" \
+  --version "$VERSION" -n amp-thunder \
+  --reset-then-reuse-values --timeout 15m --wait
+kubectl get pods -n amp-thunder -o jsonpath='{..image}' | tr ' ' '\n' | sort -u
+```
+
+Check Console sign-in before you continue.
+
+## Step 5: Upgrade platform resources, then Agent Manager
+
+Upgrade platform resources first, because a new Agent Manager version can use traits that only its own platform resources chart defines:
+
+```bash
+helm upgrade amp-platform-resources \
+  "$REG/wso2-amp-platform-resources-extension" \
+  --version "$VERSION" -n default \
+  --reset-then-reuse-values --timeout 15m --wait
+
+helm upgrade amp "$REG/wso2-agent-manager" \
+  --version "$VERSION" -n "$AMP_NS" \
+  --reset-then-reuse-values --timeout 15m --wait
+```
+
+The `amp-db-migration` post-upgrade hook applies the update's database migrations. The new Agent Manager pods start before the hook, so until it finishes their logs can show database errors such as `relation "event_outbox" does not exist`. The errors stop once the migrations complete. Kubernetes deletes the job 300 seconds after it finishes, so read its logs right away:
+
+<Tabs groupId="amp-database">
+  <TabItem value="quick-start" label="Quick-start PostgreSQL" default>
+
+```bash
+kubectl logs -n "$AMP_NS" job/amp-db-migration | grep 'dbmigrations:'
+kubectl exec -n "$AMP_NS" amp-postgresql-0 -- env PGPASSWORD="$PGPW" \
+  psql -U agentmanager -d agentmanager -tc \
+  "select max(id) from migration_history"
+```
+
+  </TabItem>
+  <TabItem value="external" label="External PostgreSQL">
+
+```bash
+kubectl logs -n "$AMP_NS" job/amp-db-migration | grep 'dbmigrations:'
+kubectl exec -n "$AMP_NS" amp-db-client -- psql -tAc "select max(id) from migration_history"
+kubectl delete pod amp-db-client -n "$AMP_NS"
+```
+
+  </TabItem>
+</Tabs>
+
+The log ends with `dbmigrations:migration completed`, and its `latest` value matches the query result. If the update has no new migrations, the number is the same as the one you recorded in Step 3. If the job fails, the transaction leaves the database at the Step 3 number. Fix the cause, usually database connectivity or credentials, and rerun the same `helm upgrade amp` command.
+
+The platform resources upgrade can reset the build workflow templates to the target chart's version, which removes changes you made to them. If you patched those templates for your cluster, for example with the [`pids` cgroup fix](../on-your-environment.mdx#build-workflow-fails-with-cgroup-pids-error) from the On Your Environment troubleshooting, apply the patch again now. Otherwise agent builds fail with `crun: the requested cgroup controller 'pids' is not available`.
+
+## Step 6: Upgrade the observability and evaluation extensions
+
+Skip any extension that is not installed.
+
+```bash
+helm upgrade amp-observability-traces "$REG/wso2-amp-observability-extension" \
+  --version "$VERSION" -n openchoreo-observability-plane \
+  --reset-then-reuse-values --timeout 15m --wait
+
+helm upgrade amp-evaluation-extension "$REG/wso2-amp-evaluation-extension" \
+  --version "$VERSION" -n openchoreo-workflow-plane \
+  --reset-then-reuse-values --timeout 15m --wait
+```
+
+## Step 7: Upgrade the gateway extensions
+
+Upgrade each gateway extension release, including the `api-platform-<org>-<env>-egress` release of an egress gateway. Its pre-upgrade bootstrap job calls Agent Manager, which must already run the target version. Each gateway extension release has the same name and namespace as its APIGateway, so the loop upgrades one release per APIGateway:
+
+```bash
+for gw in $(kubectl --context "$GATEWAY_CONTEXT" get apigateways -A \
+    -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name}{"\n"}{end}'); do
+  helm upgrade "${gw#*/}" \
+    "$REG/wso2-amp-api-platform-gateway-extension" \
+    --version "$VERSION" -n "${gw%/*}" --kube-context "$GATEWAY_CONTEXT" \
+    --reset-then-reuse-values --timeout 15m --wait
+done
+```
+
+This does not redeploy the gateways. If Step 2 showed that the update keeps the Gateway Operator and gateway versions, continue with Step 8.
+
+If the update moves the Gateway Operator or the gateway, set these variables from the `gatewayRelease` block that Step 2 printed. Then apply the operator CRDs and upgrade the operator as in [Step 6 of the v1.0.0 guide](./from-v1-0-0.mdx#step-6-upgrade-the-gateway-extensions-and-the-gateway-operator), with the `GW_REGISTRY_ARGS` from its [Step 1](./from-v1-0-0.mdx#step-1-set-variables-and-record-the-installation):
+
+```bash
+export GW_REGISTRY="registry.wso2.com/$PROJECT/sts"
+export GW_OPERATOR_VERSION="<operatorVersion>"
+export GW_VERSION="<chartVersion>"
+export GW_IMAGE_VERSION="<imageVersion>"
+```
+
+Upgrading the operator does not redeploy existing gateways. Redeploy each one by changing its spec, one gateway at a time, and invoke an agent through it before you start the next. The annotation value names both the chart and the image version, so the spec changes even when an update moves only one of them:
+
+```bash
+kubectl --context "$GATEWAY_CONTEXT" patch apigateway "<gateway-name>" -n "<gateway-namespace>" --type=merge -p \
+  "{\"spec\":{\"infrastructure\":{\"annotations\":{\"upgrade.amp.wso2.com/gateway-version\":\"$GW_VERSION-$GW_IMAGE_VERSION\"}}}}"
+```
+
+If the update's release notes say the new gateway needs a controller database step, run it before you redeploy that gateway.
+
+## Step 8: Verify existing workloads
+
+| Check | Command or action | Expected result |
+| --- | --- | --- |
+| Agent Manager charts | `helm list -A` | Every Agent Manager chart shows the target version. |
+| Agent Manager images | `kubectl get pods -n "$AMP_NS" -o jsonpath='{..image}' \| tr ' ' '\n' \| sort -u` | The `amp-*` images use the update's image tag, such as `2026.11.0.2` for `2026.11.0-u2`. |
+| Migration history | `select max(id) from migration_history` | The `latest` value from the Step 5 job log. |
+| Gateways | `kubectl get apigateways -A` | Each gateway is `Programmed=True`. |
+| Console gateway status | In the Console left sidebar, under **INFRASTRUCTURE**, click **Gateways**. | Each gateway is listed and active. |
+| Invocation | Invoke an agent that uses an LLM Service Provider or MCP Proxy, with an existing API key, on every gateway. | The call succeeds through the gateway. |
+| Deployment and promotion | Rebuild and redeploy an existing agent, then promote it. | Both succeed. |
+| Observability and evaluation | Open a pre-upgrade trace and run a monitor. | Historical traces load, new traces arrive, and the monitor completes. |
+| Console access | Sign in as an administrator and open each organization, project, and agent page you use. | Every page you saw before the upgrade is still there. |
+
+Do not mark the upgrade complete because Helm reported success.
+
+## Troubleshooting
+
+| Symptom | Cause and action |
+| --- | --- |
+| `helm upgrade` installs the release instead of the update, or reports no change | `--version` was missing or wrong. Rerun the command with the exact update version. |
+| Helm fails with `401 Unauthorized` | Helm is not signed in to `registry.wso2.com`. Run the `helm registry login` command from Step 1 again. |
+| Pods report `ImagePullBackOff` | The pull Secret in the pod's namespace holds an expired or revoked token. Update `wso2-registry-credentials` (Agent Manager images) or `wso2-gateway-registry-credentials` (gateway images) with a current token. |
+| Agent Manager images remain at the previous version | An explicit image tag override in your values pins the old version. Remove it and rerun the upgrade. |
+| Migration job fails | Read the job logs before the 300-second cleanup. Fix the cause and rerun `helm upgrade amp`. The database stays at the Step 3 migration. |
+| OpenChoreo calls return empty lists or `403` after a dependency upgrade | The OpenChoreo plane upgrade reverted the `client_id` entitlement patch. Re-apply it as described in [Upgrade platform dependencies](./platform-dependencies.mdx#re-apply-the-client_id-entitlement-patch). |
+
+## Recovery to the previous version
+
+There is no chart-only downgrade after a database migration. Keep the installation in maintenance mode.
+
+1. Stop the Agent Manager API by scaling its Deployment to zero.
+2. Restore the database. For an external database, first create the `amp-db-client` pod as in Step 3:
+
+   <Tabs groupId="amp-database">
+     <TabItem value="quick-start" label="Quick-start PostgreSQL" default>
+
+   ```bash
+   export PGPW="$(kubectl get secret amp-postgresql -n "$AMP_NS" -o jsonpath='{.data.password}' | base64 -d)"
+   kubectl exec -i -n "$AMP_NS" amp-postgresql-0 -- env PGPASSWORD="$PGPW" \
+     pg_restore -U agentmanager -d agentmanager --clean --if-exists \
+     < upgrade-backup/ams-before-upgrade.dump
+   ```
+
+     </TabItem>
+     <TabItem value="external" label="External PostgreSQL">
+
+   ```bash
+   kubectl exec -i -n "$AMP_NS" amp-db-client -- \
+     sh -c 'pg_restore -d "$PGDATABASE" --clean --if-exists --no-owner' \
+     < upgrade-backup/ams-before-upgrade.dump
+   kubectl delete pod amp-db-client -n "$AMP_NS"
+   ```
+
+     </TabItem>
+   </Tabs>
+
+3. Roll back the Agent Manager, extension, and platform Thunder releases with `helm rollback` to the revisions recorded in Step 3. The gateway extension's bootstrap job also runs on rollback and needs Agent Manager to be reachable. If it fails, rerun the rollback.
+4. If you upgraded the Gateway Operator in Step 7, roll it back too, and restore each redeployed gateway's controller data from its Step 3 backup.
+
+Restoring the database discards writes made after the backup. Repeat the Step 8 checks before you resume service.

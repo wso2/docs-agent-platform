@@ -98,6 +98,7 @@
               },
               "items": [
                 "guides/upgrades/from-v1-0-0",
+                "guides/upgrades/between-sts-versions",
                 "guides/upgrades/platform-dependencies"
               ]
             },

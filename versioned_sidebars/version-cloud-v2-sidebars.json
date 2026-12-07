@@ -20,6 +20,7 @@
         "concepts/observability",
         "concepts/evaluation",
         "concepts/agentid",
+        "concepts/obo",
         "concepts/gateway",
         "concepts/deployment-pipeline",
         "concepts/llm-service-provider",
@@ -116,6 +117,11 @@
                   "type": "doc",
                   "id": "agent-control-plane/develop/security/agent-id",
                   "label": "Agent ID"
+                },
+                {
+                  "type": "doc",
+                  "id": "agent-control-plane/develop/security/set-up-obo-for-an-agent",
+                  "label": "Set Up OBO"
                 },
                 {
                   "type": "doc",
@@ -240,6 +246,11 @@
               "type": "doc",
               "id": "agent-control-plane/administer/identity-providers",
               "label": "Manage Identity Providers"
+            },
+            {
+              "type": "doc",
+              "id": "agent-control-plane/administer/obo-for-users-from-your-identity-provider",
+              "label": "Set Up OBO for External Identities"
             },
             {
               "type": "doc",

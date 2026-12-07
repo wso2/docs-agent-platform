@@ -1,0 +1,140 @@
+---
+title: Set Up OBO for an Agent
+---
+
+# Set Up OBO for an Agent
+
+Configure an agent to call MCP tools for the identity that invoked it. You will enable delegated access in Identity Platform, deploy the identity change, and implement either interactive sign-in or token exchange in the agent or its caller application.
+
+For an overview, see [On-Behalf-Of Access](../../../concepts/obo.mdx).
+
+## Before You Begin
+
+Make sure you have:
+
+- an agent with an active Agent ID in the target environment;
+- an OAuth-secured MCP proxy with scopes assigned to its tools;
+- an Agent ID role containing the required MCP scopes and assigned to the agent;
+- access to the corresponding Identity Platform project; and
+- an external identity-provider connection whose authorization mapping grants the required MCP permissions to invoking identities.
+
+For interactive sign-in, you also need a redirect URI where the agent or caller application can receive the OAuth response.
+
+## 1. Choose an OBO Journey
+
+| Your situation | Journey |
+|---|---|
+| The agent or caller application can open a browser | **Authorization code with PKCE** |
+| The caller application already has a token for the invoking identity | **Token exchange** |
+
+You can enable both. Token exchange is non-interactive and does not display a sign-in or consent page.
+
+## 2. Give the Agent MCP Permissions
+
+Assign the MCP role to the Agent ID, directly or through a group:
+
+1. At the organization level in Agent Control Plane, go to **Agent identities** → **Roles**.
+2. Select the environment and open the role containing the required MCP scopes.
+3. On the **Agents** tab, add the agent and save your changes.
+
+The delegated token is narrowed to the permissions allowed for both the invoking identity and the Agent ID. If the role is not assigned to the agent, the delegated token can omit the requested MCP scopes. For the complete assignment flow, see [Give agents access](../../administer/agent-identity-groups-and-roles.mdx#give-agents-access).
+
+## 3. Open the Agent in Identity Platform
+
+1. In Agent Control Plane, open the agent.
+2. In the left navigation, under **Security**, click **Agent ID**.
+3. Select the environment where you want to enable OBO.
+4. Under **Delegated Access (OBO)**, click **Configure in Identity Platform**.
+
+## 4. Enable the Required Grant
+
+In Identity Platform:
+
+1. Open the agent's **Advanced** tab.
+2. Turn on **Delegated mode**.
+3. Keep `client_credentials` enabled and select the required delegated grant:
+   - `authorization_code` for browser-based sign-in; or
+   - `token_exchange` for an existing caller token.
+4. Select the allowed user type.
+5. For authorization code, add the registered redirect URI. Identity Platform requires PKCE for this journey.
+6. Save the agent.
+
+Keep `client_credentials` enabled because the agent uses its own token to identify itself as the actor during OBO.
+
+For the identity-side settings, see Identity Platform's [On-Behalf-Of User guide](https://choreolabs.com/documentation/identity-and-access-management/cloud/guides/agents/authentication/on-behalf-of-user/).
+
+## 5. Deploy the Identity Change
+
+Identity Platform changes take effect after you deploy them:
+
+1. Go to **Deployment pipeline** → **Project versions**.
+2. Create a project version that contains the updated agent and connection settings.
+3. Deploy the version to the target environment.
+4. Repeat for every environment where the agent uses OBO.
+
+See [Deploy a version](https://choreolabs.com/documentation/identity-and-access-management/cloud/guides/deploy/deploy-a-version/) for the complete deployment flow.
+
+## 6. Implement the Selected Journey
+
+Agent Control Plane supplies the Agent ID configuration. Your agent or caller application must use it when obtaining an MCP token.
+
+### Authorization Code with PKCE
+
+Use a standards-compliant OAuth library to:
+
+1. Redirect the browser to the authorization endpoint.
+2. Request the required MCP scopes and send the MCP proxy URL in the `resource` parameter.
+3. Validate `state` when the authorization response returns.
+4. Exchange the authorization code with the PKCE verifier.
+5. Use the returned token only for the requested MCP proxy.
+
+### Token Exchange
+
+The agent exchanges the validated caller token and its own Agent ID token at the environment token endpoint:
+
+```bash
+curl -X POST "<token-endpoint>" \
+  -u "<agent-id-client-id>:<agent-id-client-secret>" \
+  -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+  -d subject_token="<caller-token>" \
+  -d subject_token_type=urn:ietf:params:oauth:token-type:jwt \
+  -d actor_token="<agent-id-token>" \
+  -d actor_token_type=urn:ietf:params:oauth:token-type:jwt \
+  -d resource="<mcp-proxy-url>" \
+  -d "scope=<required-mcp-scopes>"
+```
+
+Platform-hosted agents receive Agent ID configuration through their runtime environment. For externally hosted agents, retrieve the credentials from the agent's **Agent ID** page and store them securely in the external runtime.
+
+:::note One token per MCP resource
+The `resource` value identifies the MCP proxy for which the token is issued. Request a separate token when the agent needs a different MCP proxy.
+:::
+
+## 7. Call the MCP Proxy
+
+Send the delegated token in the MCP request's `Authorization: Bearer <delegated-token>` header. Keep caller and delegated tokens only for the current request, do not log them, and do not reuse a delegated token for another identity or resource.
+
+## Verify the Setup
+
+Use an invoking identity with limited permissions and confirm that:
+
+1. the agent obtains a delegated token for an allowed scope;
+2. the token identifies the invoking identity in `sub`, the Agent ID in `act`, and the MCP proxy in `aud`;
+3. an allowed tool call succeeds; and
+4. a tool outside the effective permissions returns `403 Forbidden`.
+
+## Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| Delegated grants cannot be selected | Turn on **Delegated mode** first. |
+| Setup works in one environment but not another | Deploy the latest Identity Platform project version to that environment. |
+| Token exchange is rejected | Check the trusted issuer, token issuer and audience, and the agent's `token_exchange` grant. |
+| Delegated token has no MCP scopes | Check `resource`, `scope`, authorization mapping, and the Agent ID role. |
+| MCP call returns `401` | Obtain a valid, unexpired token for this MCP proxy. |
+| MCP call returns `403` | The token does not contain the scope required by the tool. |
+
+## Next Steps
+
+- [Set Up OBO for Identities from Your Identity Provider](../../administer/obo-for-users-from-your-identity-provider.mdx)
+- [Manage Identity Providers](../../administer/identity-providers.mdx)

@@ -1,0 +1,78 @@
+---
+title: On-Behalf-Of Access
+---
+
+# On-Behalf-Of Access
+
+On-behalf-of (OBO) access lets an agent call an MCP tool for the person or identity that invoked it. The delegated MCP token records both the invoking identity and the [Agent ID](./agentid.mdx) that performed the action.
+
+For example, when a caller asks an agent to read an order, the MCP server can verify that the caller may read orders and audit that the agent acted for that caller.
+
+## Agent Access and OBO Access
+
+| | Agent access | OBO access |
+|---|---|---|
+| Identity represented | The agent | The invoking identity and the agent |
+| Permissions used | The agent's roles | Permissions allowed for the invoking identity, the agent, and the requested MCP resource |
+| Typical use | Scheduled or autonomous work | Work requested for a particular identity |
+| Token claims | The agent is the subject | The invoking identity is the subject (`sub`) and the Agent ID is the actor (`act`) |
+
+OBO does not give an agent extra permissions. Identity Platform issues only the scopes allowed for the requested MCP resource, the invoking identity, and the agent.
+
+## Choose a Delegated Access Journey
+
+| Journey | Use it when | Interaction |
+|---|---|---|
+| **Authorization code with PKCE** | The agent or its caller application can open a browser and receive an OAuth callback | The person signs in and may be asked to approve access |
+| **Token exchange** | A caller application already authenticated the identity and sends its token to the agent | No new sign-in or consent screen during the exchange |
+
+Both journeys produce a resource-bound token for one MCP proxy. The agent obtains another token when it needs to call a different MCP proxy.
+
+:::important
+The agent or its caller application must implement the selected OAuth journey. Agent Control Plane provisions the Agent ID and guides you to the matching Identity Platform configuration, but it does not run the sign-in or token exchange inside your agent.
+:::
+
+## How Token Exchange Works
+
+```mermaid
+sequenceDiagram
+    participant App as Caller application
+    participant Agent
+    participant IP as Identity Platform
+    participant G as Environment gateway
+    participant MCP as MCP server
+
+    App->>Agent: Call with caller token
+    Agent->>IP: Exchange caller token and Agent ID token
+    IP-->>Agent: Delegated token for one MCP proxy
+    Agent->>G: MCP call with delegated token
+    G->>MCP: Forward authorized tool call
+    MCP-->>Agent: Tool result
+```
+
+For interactive sign-in, the agent sends the browser to Identity Platform. Identity Platform authenticates the person and returns an authorization code to the registered callback. The agent exchanges the code for a delegated token for the requested MCP resource.
+
+## Where You Configure OBO
+
+| Configuration | Where |
+|---|---|
+| MCP scopes and Agent ID roles | Agent Control Plane Console |
+| Agent delegated grants | Identity Platform |
+| External identity provider and authorization mapping | Identity Platform |
+| Sign-in or token-exchange implementation | Agent or caller application |
+
+Identity settings are environment-specific. Deploy the Identity Platform project changes to every environment where the agent uses OBO.
+
+## External Identity Providers
+
+An invoking identity can come from any supported external identity provider. Identity Platform provides two connection choices:
+
+- **OpenID Connect Provider** for interactive sign-in, with optional token exchange.
+- **Trusted token issuer** for token exchange only, when the caller application already has a JWT for the invoking identity.
+
+Use interactive sign-in when the agent can redirect the person. Use a Trusted Token Issuer when only a non-interactive token handoff is required.
+
+## What's Next
+
+- [Set Up OBO for an Agent](../agent-control-plane/develop/security/set-up-obo-for-an-agent.mdx)
+- [Set Up OBO for Identities from Your Identity Provider](../agent-control-plane/administer/obo-for-users-from-your-identity-provider.mdx)

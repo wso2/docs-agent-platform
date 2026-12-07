@@ -1,0 +1,81 @@
+/*
+ * The selects copy the site's only other form control, the navbar search box
+ * (src/css/custom.css, .DocSearch-Button): same height, 8px radius, surface and
+ * border colors per theme, and an orange border on hover and focus with no
+ * shadow. 8px also matches the code block right below.
+ */
+
+.builder {
+  margin-bottom: 1.1rem;
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 16rem;
+}
+
+.field label {
+  color: var(--ifm-font-color-base);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* Draw the arrow ourselves, with room reserved for it, so a long option never
+   runs under it. */
+.field select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 36px;
+  padding: 0 2.5rem 0 0.75rem;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.85rem center;
+  background-repeat: no-repeat;
+  background-size: 12px;
+  box-shadow: none;
+  color: #000000;
+  cursor: pointer;
+  font-family: var(--ifm-font-family-base);
+  font-size: 0.95rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.field select:hover,
+.field select:focus {
+  background-color: #f5f5f5;
+  border-color: var(--ifm-color-primary);
+  outline: none;
+}
+
+.field select:focus-visible {
+  border-color: var(--ifm-color-primary);
+}
+
+[data-theme='dark'] .field select {
+  background-color: #1a1a1a;
+  border-color: #2a2a2a;
+  color: #ffffff;
+}
+
+[data-theme='dark'] .field select:hover,
+[data-theme='dark'] .field select:focus {
+  background-color: #2a2a2a;
+  border-color: var(--ifm-color-primary);
+}
+
+.hint {
+  margin-bottom: 0.5rem;
+  color: var(--ifm-color-emphasis-600);
+  font-size: 0.875rem;
+}

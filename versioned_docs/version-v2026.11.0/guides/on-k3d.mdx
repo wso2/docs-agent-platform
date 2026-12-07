@@ -5,6 +5,7 @@ sidebar_position: 2
 import AmpInstallation from './_partials/_amp-installation.mdx';
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
+import InstallCommandBuilder from '@site/src/components/InstallCommandBuilder';
 
 # On k3d (Locally)
 
@@ -106,13 +107,24 @@ Pick how you want to install it:
 <Tabs groupId="k3d-installer" queryString>
 <TabItem value="one-command" label="Run One Command" default>
 
-One script creates the cluster and installs every plane, plus Agent Manager:
+One script creates the cluster and installs every plane, plus Agent Manager. Pick your project and version to build the command:
 
-```bash
-curl -fsSL https://github.com/wso2/agent-manager/releases/download/amp/v2026.11.0/k3d-install-subscription.sh | bash -s -- --project <project>
-```
+- **Project**: `wso2-agent-manager` for a subscription, or `wso2-agent-manager-evaluations` for an evaluation.
+- **Version**: the newest update is selected. Pick an earlier version only if WSO2 asked you to install it.
 
-Replace `<project>` with `wso2-agent-manager` for a subscription, or `wso2-agent-manager-evaluations` for an evaluation. The script asks for your registry credentials and installs the newest published version. To install a particular version, add `--version`, for example `--version 2026.11.0-u2`. See [About the STS Release](./install-with-a-wso2-subscription.mdx#one-command) for its options.
+<InstallCommandBuilder
+  base="curl -fsSL https://github.com/wso2/agent-manager/releases/download/amp/v2026.11.0/k3d-install-subscription.sh | bash -s --"
+  projects={[
+    {value: 'wso2-agent-manager', label: 'wso2-agent-manager (subscription)'},
+    {value: 'wso2-agent-manager-evaluations', label: 'wso2-agent-manager-evaluations (evaluation)'},
+  ]}
+  versions={[
+    {value: '2026.11.0-u1', label: '2026.11.0-u1 (latest)'},
+    {value: '2026.11.0', label: '2026.11.0'},
+  ]}
+/>
+
+The script asks for your registry credentials. See [About the STS Release](./install-with-a-wso2-subscription.mdx#one-command) for its options.
 
 The script:
 

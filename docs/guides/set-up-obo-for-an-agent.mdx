@@ -1,0 +1,162 @@
+---
+sidebar_position: 22
+---
+
+# Set Up OBO for an Agent
+
+Configure an agent to call MCP tools for the identity that invoked it. You will give that identity the required MCP permissions, enable delegated access for the agent in ThunderID, and implement either interactive sign-in or token exchange in the agent.
+
+For an overview, see [On-Behalf-Of (OBO) Access](../concepts/obo.mdx).
+
+## Before You Begin
+
+Make sure you have:
+
+- an agent with an active Agent ID in the target environment;
+- an OAuth-secured MCP proxy with scopes assigned to its tools;
+- an Agent Manager role containing the MCP scopes the invoking identity and agent need;
+- access to that environment's ThunderID console; and
+- for interactive sign-in, a redirect URI where your application can receive the OAuth response.
+
+## 1. Choose an OBO Journey
+
+| Your situation | Journey to configure |
+|---|---|
+| The agent or its client can open a browser for the user | **Authorization code with PKCE** |
+| A caller application already has a token for the user | **Token exchange** |
+
+You can enable both journeys for the same agent. Token exchange is non-interactive; it does not display a sign-in or consent page.
+
+## 2. Give Users MCP Permissions
+
+Create a group for the users and attach the MCP role to it:
+
+1. At the organization level in Agent Manager, go to **Agent identities** → **Groups**.
+2. Select the environment and create a group, for example `mcp-users`.
+3. Go to **Agent identities** → **Roles** and open the role containing the required MCP scopes.
+4. On the **Groups** tab, add the group and save your changes.
+
+Next, add users to the group in the environment's ThunderID console. For interactive sign-in from an external IdP, the sign-in flow can provision each user into this group automatically. For token-exchange-only OBO, the external token must already contain the requested MCP scopes. See [Set Up OBO for Users from Your Identity Provider](./obo-for-users-from-your-identity-provider.mdx).
+
+:::tip
+Grant only the scopes required for the user's task. A delegated token is limited by both the user's authorization and the agent's authorization.
+:::
+
+## 3. Give the Agent MCP Permissions
+
+Assign the same MCP role to the Agent ID, directly or through a group:
+
+1. At the organization level in Agent Manager, go to **Agent identities** → **Roles**.
+2. Select the environment and open the role containing the required MCP scopes.
+3. On the **Agents** tab, add the agent and save your changes.
+
+ThunderID narrows the delegated token to the permissions allowed for both the invoking identity and the Agent ID. If the role is assigned only to the user group, the agent can still be denied the requested MCP scopes. For the complete role-assignment flow, see [Authorize Agent Access to MCP Tools](./authorize-agent-access-to-mcp-tools.mdx#step-4-assign-the-role-to-an-agent-or-group).
+
+## 4. Open the Agent in ThunderID
+
+1. Open the agent in Agent Manager.
+2. Go to **Security** → **Agent ID**.
+3. Select the environment you are configuring.
+4. Under **Delegated Access (OBO)**, click **Open in ThunderID console**.
+5. Sign in with the ThunderID administrator username and password shown when this environment was created. If you no longer have them, see [Access the Environment ThunderID Console](./environment-management.mdx#access-the-environment-thunderid-console).
+6. In the ThunderID console, select **Agents** from the navigation.
+7. Find the agent by its name and open it.
+
+The Agent Manager link opens the ThunderID console for the selected environment. It does not open the agent automatically, so select the agent after you sign in.
+
+## 5. Enable the Required Grant
+
+In the ThunderID agent:
+
+1. Open the **Advanced** tab.
+2. Turn on **Delegated mode**.
+3. Under **Grant types**, keep `client_credentials` and select the journey you chose:
+   - `authorization_code` for browser sign-in; or
+   - `token_exchange` for an existing user token.
+4. Select the allowed user type.
+5. For authorization code, add the application's redirect URI. PKCE is required automatically.
+6. Save the agent.
+
+Keep `client_credentials` enabled. The agent uses it to obtain its own token, which identifies the agent during OBO.
+
+For more information about finding and configuring an agent, see ThunderID's [Manage Agents](https://thunderid.dev/docs/v1.0.x/guides/agents/manage-agents/#advanced) guide.
+
+## 6. Implement the Journey in Your Agent
+
+Agent Manager supplies the identity configuration; your agent must use it when it needs an MCP token.
+
+### Option A: Authorization Code with PKCE
+
+Use a standards-compliant OAuth library to:
+
+1. Redirect the user's browser to ThunderID's authorization endpoint.
+2. Request the required MCP scopes and send the MCP proxy URL in the `resource` parameter.
+3. Validate the returned `state`, then exchange the authorization code with the PKCE verifier.
+4. Use the returned access token only for the requested MCP proxy.
+
+Do not build authorization URLs or PKCE handling by string concatenation. See ThunderID's [OBO guide](https://thunderid.dev/docs/v1.0.x/guides/agents/authentication/on-behalf-of-user/#get-a-token-for-the-user) for the required protocol fields.
+
+### Option B: Token Exchange
+
+The agent needs two short-lived tokens:
+
+- the caller's user token, received with the invocation; and
+- the agent's own token, obtained with its Agent ID credentials.
+
+Exchange them at the environment's token endpoint:
+
+```bash
+curl -X POST "<token-endpoint>" \
+  -u "<agent-id-client-id>:<agent-id-client-secret>" \
+  -d grant_type=urn:ietf:params:oauth:grant-type:token-exchange \
+  -d subject_token="<caller-user-token>" \
+  -d subject_token_type=urn:ietf:params:oauth:token-type:jwt \
+  -d actor_token="<agent-id-token>" \
+  -d actor_token_type=urn:ietf:params:oauth:token-type:jwt \
+  -d resource="<mcp-proxy-url>" \
+  -d "scope=<required-mcp-scopes>"
+```
+
+For a platform-hosted agent, Agent Manager injects the Agent ID client credentials and token endpoint into the workload. For an externally hosted agent, use the credentials and endpoint shown on its **Agent ID** page.
+
+:::note One token per MCP resource
+The `resource` value identifies the MCP proxy the token is for. Request a separate token when the agent needs to call a different MCP proxy.
+:::
+
+## 7. Call the MCP Proxy
+
+Send the delegated token as the bearer token when the agent calls the MCP proxy:
+
+```bash
+curl -X POST "<mcp-proxy-url>" \
+  -H "Authorization: Bearer <delegated-token>" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+Store delegated tokens only in memory for as long as the request needs them. Do not log them or reuse them for another user or MCP resource.
+
+## Verify the Setup
+
+Use a test user with a limited role and confirm that:
+
+1. the agent can obtain a delegated token for an allowed MCP scope;
+2. the token contains the user in `sub`, the Agent ID in `act`, and the MCP proxy in `aud`;
+3. an allowed tool call succeeds; and
+4. a tool call outside the user's permissions returns `403 Forbidden`.
+
+## Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| Delegated grants cannot be selected | Turn on **Delegated mode** first. |
+| Authorization code setup cannot be saved | Add an allowed user type and a redirect URI. |
+| Token exchange is rejected | Confirm that the external issuer is trusted, the token audience is accepted, and the agent has the `token_exchange` grant. |
+| Delegated token has no MCP scopes | For interactive sign-in, check the user's local group and MCP role. For token exchange, confirm the external subject token already contains the requested MCP scopes. Also check `resource`, `scope`, and the agent's own MCP permissions. |
+| MCP call returns `401` | The token is invalid, expired, or intended for another audience. Obtain a new token for this MCP proxy. |
+| MCP call returns `403` | The delegated token does not contain the scope required by the tool. |
+
+## Next Steps
+
+- [Set Up OBO for Users from Your Identity Provider](./obo-for-users-from-your-identity-provider.mdx)

@@ -45,6 +45,10 @@ The **Roles** tab lists the roles assigned to the agent in this environment. If 
 
 To assign a role to the agent, see [Give agents access](../../administer/agent-identity-groups-and-roles.mdx#give-agents-access).
 
+## Delegated Access
+
+To let the agent call MCP tools for an invoking identity, configure [On-Behalf-Of access](./set-up-obo-for-an-agent.mdx). OBO keeps the invoking identity as the token subject and records the Agent ID as the actor.
+
 :::note
 Roles and groups can be changed only when the agent has an active identity binding in the environment. Until then, each tab shows the message: *This agent has no active identity binding in this environment, so roles and groups cannot be changed yet.*
 :::

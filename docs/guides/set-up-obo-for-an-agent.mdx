@@ -14,7 +14,7 @@ Make sure you have:
 
 - an agent with an active Agent ID in the target environment;
 - an OAuth-secured MCP proxy with scopes assigned to its tools;
-- an Agent Manager role containing the MCP scopes users need;
+- an Agent Manager role containing the MCP scopes the invoking identity and agent need;
 - access to that environment's ThunderID console; and
 - for interactive sign-in, a redirect URI where your application can receive the OAuth response.
 
@@ -42,7 +42,17 @@ Next, add users to the group in the environment's ThunderID console. For interac
 Grant only the scopes required for the user's task. A delegated token is limited by both the user's authorization and the agent's authorization.
 :::
 
-## 3. Open the Agent in ThunderID
+## 3. Give the Agent MCP Permissions
+
+Assign the same MCP role to the Agent ID, directly or through a group:
+
+1. At the organization level in Agent Manager, go to **Agent identities** → **Roles**.
+2. Select the environment and open the role containing the required MCP scopes.
+3. On the **Agents** tab, add the agent and save your changes.
+
+ThunderID narrows the delegated token to the permissions allowed for both the invoking identity and the Agent ID. If the role is assigned only to the user group, the agent can still be denied the requested MCP scopes. For the complete role-assignment flow, see [Authorize Agent Access to MCP Tools](./authorize-agent-access-to-mcp-tools.mdx#step-4-assign-the-role-to-an-agent-or-group).
+
+## 4. Open the Agent in ThunderID
 
 1. Open the agent in Agent Manager.
 2. Go to **Security** → **Agent ID**.
@@ -54,7 +64,7 @@ Grant only the scopes required for the user's task. A delegated token is limited
 
 The Agent Manager link opens the ThunderID console for the selected environment. It does not open the agent automatically, so select the agent after you sign in.
 
-## 4. Enable the Required Grant
+## 5. Enable the Required Grant
 
 In the ThunderID agent:
 
@@ -71,7 +81,7 @@ Keep `client_credentials` enabled. The agent uses it to obtain its own token, wh
 
 For more information about finding and configuring an agent, see ThunderID's [Manage Agents](https://thunderid.dev/docs/v1.0.x/guides/agents/manage-agents/#advanced) guide.
 
-## 5. Implement the Journey in Your Agent
+## 6. Implement the Journey in Your Agent
 
 Agent Manager supplies the identity configuration; your agent must use it when it needs an MCP token.
 
@@ -113,7 +123,7 @@ For a platform-hosted agent, Agent Manager injects the Agent ID client credentia
 The `resource` value identifies the MCP proxy the token is for. Request a separate token when the agent needs to call a different MCP proxy.
 :::
 
-## 6. Call the MCP Proxy
+## 7. Call the MCP Proxy
 
 Send the delegated token as the bearer token when the agent calls the MCP proxy:
 
@@ -150,4 +160,3 @@ Use a test user with a limited role and confirm that:
 ## Next Steps
 
 - [Set Up OBO for Users from Your Identity Provider](./obo-for-users-from-your-identity-provider.mdx)
-- [Authorize Agent Access to MCP Tools](./authorize-agent-access-to-mcp-tools.mdx)

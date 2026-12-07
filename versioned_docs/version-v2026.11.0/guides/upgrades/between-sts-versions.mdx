@@ -154,11 +154,16 @@ spec:
               key: $(jq -r '.existingSecretPasswordKey // "password"' <<<"$DB")
 YAML
 kubectl wait -n "$AMP_NS" --for=condition=Ready pod/amp-db-client --timeout=120s
+```
+
+The commands need `jq`. Keep the pod until the end of Step 5, which uses it again. It stops by itself after four hours. If it is gone, create it again with this block only.
+
+Then dump the database and record its latest migration. Run this block once, before the upgrade. Running it again after Step 5 overwrites the backup with migrated data:
+
+```bash
 kubectl exec -n "$AMP_NS" amp-db-client -- pg_dump -Fc > upgrade-backup/ams-before-upgrade.dump
 kubectl exec -n "$AMP_NS" amp-db-client -- psql -tAc "select max(id) from migration_history"
 ```
-
-The commands need `jq`. Keep the pod until the end of Step 5, which uses it again. It stops by itself after four hours. If it is gone, create it again with the same commands.
 
   </TabItem>
 </Tabs>
@@ -317,15 +322,18 @@ Do not mark the upgrade complete because Helm reported success.
 There is no chart-only downgrade after a database migration. Keep the installation in maintenance mode.
 
 1. Stop the Agent Manager API by scaling its Deployment to zero.
-2. Restore the database. For an external database, first create the `amp-db-client` pod as in Step 3:
+2. Restore the database. For an external database, first create the `amp-db-client` pod with the pod block in Step 3, not the dump block. Restoring into an emptied schema also removes the tables that the upgrade created:
 
    <Tabs groupId="amp-database">
      <TabItem value="quick-start" label="Quick-start PostgreSQL" default>
 
    ```bash
    export PGPW="$(kubectl get secret amp-postgresql -n "$AMP_NS" -o jsonpath='{.data.password}' | base64 -d)"
+   kubectl exec -n "$AMP_NS" amp-postgresql-0 -- env PGPASSWORD="$PGPW" \
+     psql -U agentmanager -d agentmanager -v ON_ERROR_STOP=1 \
+     -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
    kubectl exec -i -n "$AMP_NS" amp-postgresql-0 -- env PGPASSWORD="$PGPW" \
-     pg_restore -U agentmanager -d agentmanager --clean --if-exists \
+     pg_restore -U agentmanager -d agentmanager --exit-on-error \
      < upgrade-backup/ams-before-upgrade.dump
    ```
 
@@ -333,8 +341,10 @@ There is no chart-only downgrade after a database migration. Keep the installati
      <TabItem value="external" label="External PostgreSQL">
 
    ```bash
+   kubectl exec -n "$AMP_NS" amp-db-client -- \
+     psql -v ON_ERROR_STOP=1 -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
    kubectl exec -i -n "$AMP_NS" amp-db-client -- \
-     sh -c 'pg_restore -d "$PGDATABASE" --clean --if-exists --no-owner' \
+     sh -c 'pg_restore -d "$PGDATABASE" --no-owner --exit-on-error' \
      < upgrade-backup/ams-before-upgrade.dump
    kubectl delete pod amp-db-client -n "$AMP_NS"
    ```
@@ -344,5 +354,17 @@ There is no chart-only downgrade after a database migration. Keep the installati
 
 3. Roll back the Agent Manager, extension, and platform Thunder releases with `helm rollback` to the revisions recorded in Step 3. The gateway extension's bootstrap job also runs on rollback and needs Agent Manager to be reachable. If it fails, rerun the rollback.
 4. If you upgraded the Gateway Operator in Step 7, roll it back too, and restore each redeployed gateway's controller data from its Step 3 backup.
+5. Rolling back the operator does not redeploy the gateways, so they keep the target image. Redeploy each one on the previous versions, one gateway at a time. Set the annotation from the `chartVersion` and image `tag` values that Step 2 printed for the installed operator, wait for the gateway, and invoke an agent through it before you start the next:
+
+   ```bash
+   kubectl --context "$GATEWAY_CONTEXT" patch apigateway "<gateway-name>" -n "<gateway-namespace>" --type=merge -p \
+     "{\"spec\":{\"infrastructure\":{\"annotations\":{\"upgrade.amp.wso2.com/gateway-version\":\"<previous-chartVersion>-<previous-imageVersion>-rollback\"}}}}"
+   kubectl --context "$GATEWAY_CONTEXT" wait apigateway "<gateway-name>" -n "<gateway-namespace>" \
+     --for=condition=Programmed --timeout=10m
+   kubectl --context "$GATEWAY_CONTEXT" get pods -n "<gateway-namespace>" -o jsonpath='{..image}' \
+     | tr ' ' '\n' | grep -E 'gateway-(controller|runtime):' | sort -u
+   ```
+
+   The images must show the previous tag.
 
 Restoring the database discards writes made after the backup. Repeat the Step 8 checks before you resume service.

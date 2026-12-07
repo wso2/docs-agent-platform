@@ -38,13 +38,16 @@ export VERSION="<target-version>"
 export REG="oci://registry.wso2.com/$PROJECT/sts/helm-charts"
 export AMP_NS="wso2-amp"
 export DP_NS="openchoreo-data-plane"
+export AMP_CONTEXT="<agent-manager-cluster-context>"
 export GATEWAY_CONTEXT="<gateway-cluster-context>"
+kubectl config use-context "$AMP_CONTEXT"
 ```
 
 Replace these placeholders:
 
 - `<project>`: `wso2-agent-manager` for a subscription, or `wso2-agent-manager-evaluations` for an evaluation. Use the project your installation already uses.
 - `<target-version>`: the version to upgrade to, such as `2026.11.0-u2`. Always name the exact version. Helm treats an update as a pre-release of the release, so without `--version` it resolves to the release and never to an update.
+- `<agent-manager-cluster-context>`: the Kubernetes context of the cluster that runs Agent Manager, its database, and platform Thunder. The commands without an explicit context run against it.
 - `<gateway-cluster-context>`: the Kubernetes context of the cluster that runs the Gateway Operator and your gateways. On a single-cluster installation, this is the output of `kubectl config current-context`.
 
 Read your registry credentials without storing them in the shell history, and sign Helm in to the registry. Quote the username wherever you use it, because registry usernames can contain `$`:
@@ -104,7 +107,11 @@ helm list -A -o json \
     done
 ```
 
-The loop needs `jq`, and saves the files under a directory for each cluster context and namespace. In a multi-cluster installation, switch to each cluster's context with `kubectl config use-context` and run it again.
+The loop needs `jq`, and saves the files under a directory for each cluster context and namespace. In a multi-cluster installation, switch to each cluster's context with `kubectl config use-context` and run it again. Then switch back to the Agent Manager cluster before you continue, because the rest of the guide runs there unless a command names a context:
+
+```bash
+kubectl config use-context "$AMP_CONTEXT"
+```
 
 Back up the Agent Manager database, and record its latest migration. The dump is the only way back to the version you run now. Use the tab for the database your installation uses: the quick-start installer runs PostgreSQL in the cluster, and the [On Your Environment](../on-your-environment.mdx) guide connects Agent Manager to an external PostgreSQL.
 
@@ -286,7 +293,15 @@ Upgrading the operator does not redeploy existing gateways. Redeploy each one by
 ```bash
 kubectl --context "$GATEWAY_CONTEXT" patch apigateway "<gateway-name>" -n "<gateway-namespace>" --type=merge -p \
   "{\"spec\":{\"infrastructure\":{\"annotations\":{\"upgrade.amp.wso2.com/gateway-version\":\"$GW_VERSION-$GW_IMAGE_VERSION\"}}}}"
+kubectl --context "$GATEWAY_CONTEXT" wait apigateway "<gateway-name>" -n "<gateway-namespace>" \
+  --for=condition=Programmed --timeout=10m
+kubectl --context "$GATEWAY_CONTEXT" get deploy -n "<gateway-namespace>" -o name \
+  | xargs -n1 kubectl --context "$GATEWAY_CONTEXT" rollout status -n "<gateway-namespace>" --timeout=10m
+kubectl --context "$GATEWAY_CONTEXT" get pods -n "<gateway-namespace>" -o jsonpath='{..image}' \
+  | tr ' ' '\n' | grep -E 'gateway-(controller|runtime):' | sort -u
 ```
+
+Invoke an agent through the gateway only after the rollout finishes and the images show `$GW_IMAGE_VERSION`.
 
 If the update's release notes say the new gateway needs a controller database step, run it before you redeploy that gateway.
 
@@ -297,7 +312,7 @@ If the update's release notes say the new gateway needs a controller database st
 | Agent Manager charts | `helm list -A` | Every Agent Manager chart shows the target version. |
 | Agent Manager images | `kubectl get pods -n "$AMP_NS" -o jsonpath='{..image}' \| tr ' ' '\n' \| sort -u` | The `amp-*` images use the update's image tag, such as `2026.11.0.2` for `2026.11.0-u2`. |
 | Migration history | `select max(id) from migration_history` | The `latest` value from the Step 5 job log. |
-| Gateways | `kubectl get apigateways -A` | Each gateway is `Programmed=True`. |
+| Gateways | `kubectl --context "$GATEWAY_CONTEXT" get apigateways -A` | Each gateway is `Programmed=True`. |
 | Console gateway status | In the Console left sidebar, under **INFRASTRUCTURE**, click **Gateways**. | Each gateway is listed and active. |
 | Invocation | Invoke an agent that uses an LLM Service Provider or MCP Proxy, with an existing API key, on every gateway. | The call succeeds through the gateway. |
 | Deployment and promotion | Rebuild and redeploy an existing agent, then promote it. | Both succeed. |
@@ -352,9 +367,10 @@ There is no chart-only downgrade after a database migration. Keep the installati
      </TabItem>
    </Tabs>
 
-3. Roll back the Agent Manager, extension, and platform Thunder releases with `helm rollback` to the revisions recorded in Step 3. The gateway extension's bootstrap job also runs on rollback and needs Agent Manager to be reachable. If it fails, rerun the rollback.
-4. If you upgraded the Gateway Operator in Step 7, roll it back too, and restore each redeployed gateway's controller data from its Step 3 backup.
-5. Rolling back the operator does not redeploy the gateways, so they keep the target image. Redeploy each one on the previous versions, one gateway at a time. Set the annotation from the `chartVersion` and image `tag` values that Step 2 printed for the installed operator, wait for the gateway, and invoke an agent through it before you start the next:
+3. If you upgraded a dependency in Step 2, recover it first as described in [Recovery in Upgrade platform dependencies](./platform-dependencies.mdx#recovery), in the order that section gives, and confirm dependency health and sign-in.
+4. Roll back the Agent Manager, extension, and platform Thunder releases with `helm rollback` to the revisions recorded in Step 3. The gateway extension's bootstrap job also runs on rollback and needs Agent Manager to be reachable. If it fails, rerun the rollback.
+5. If you upgraded the Gateway Operator in Step 7, roll it back too, and restore each redeployed gateway's controller data from its Step 3 backup.
+6. Rolling back the operator does not redeploy the gateways, so they keep the target image. Redeploy each one on the previous versions, one gateway at a time. Set the annotation from the `chartVersion` and image `tag` values that Step 2 printed for the installed operator, wait for the gateway, and invoke an agent through it before you start the next:
 
    ```bash
    kubectl --context "$GATEWAY_CONTEXT" patch apigateway "<gateway-name>" -n "<gateway-namespace>" --type=merge -p \

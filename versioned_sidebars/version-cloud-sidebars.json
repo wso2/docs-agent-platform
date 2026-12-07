@@ -23,6 +23,7 @@
         "concepts/observability",
         "concepts/evaluation",
         "concepts/agentid",
+        "concepts/obo",
         "concepts/gateway",
         "concepts/deployment-pipeline",
         "concepts/llm-service-provider",
@@ -51,6 +52,7 @@
           "label": "Securing Agent Endpoints",
           "collapsed": true,
           "items": [
+            "guides/configure-identity-providers-at-the-gateway",
             "guides/secure-agent-endpoints-with-api-keys",
             "guides/secure-agents-with-jwt-authentication",
             "guides/configure-cors-for-agent-endpoints"
@@ -84,7 +86,9 @@
             "guides/authorize-agent-access-to-mcp-tools",
             "guides/configure-agent-mcp-proxies",
             "guides/use-agentid-in-platform-hosted-agents",
-            "guides/retrieve-agentid-for-externally-hosted-agents"
+            "guides/retrieve-agentid-for-externally-hosted-agents",
+            "guides/set-up-obo-for-an-agent",
+            "guides/obo-for-users-from-your-identity-provider"
           ]
         }
       ],

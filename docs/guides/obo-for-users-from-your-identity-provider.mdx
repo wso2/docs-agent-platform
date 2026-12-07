@@ -1,0 +1,173 @@
+---
+sidebar_position: 23
+---
+
+# Set Up OBO for Users from Your Identity Provider
+
+Connect your organization's identity provider (IdP), such as Microsoft Entra ID, Okta, or Google, so an agent can call MCP tools with the permissions of the identity that invoked it.
+
+## Before You Begin
+
+You need:
+
+- an MCP role in Agent Manager containing the scopes users need;
+- access to the target environment's ThunderID console; and
+- your IdP's issuer and JWKS details. Interactive sign-in also requires permission to register an OIDC application in your IdP.
+
+## 1. Choose the Connection
+
+| OBO journey | ThunderID connection | What it provides |
+|---|---|---|
+| Users sign in through the agent | **OpenID Connect Provider** | Browser sign-in and, when enabled, token exchange |
+| Agent only exchanges an existing user token | **Trusted Token Issuer** | Validation of tokens already issued by the external IdP |
+
+A Trusted Token Issuer supports token-exchange OBO, but it cannot display an interactive sign-in or consent page. Choose an OpenID Connect Provider if you need either journey now or expect to add interactive sign-in later.
+
+:::tip Recommended approach
+Use an **OpenID Connect Provider with interactive sign-in** where possible. It gives users a familiar sign-in experience and lets the sign-in flow create or link the local user and assign the group that holds the MCP role.
+:::
+
+## 2. Create the Connection
+
+Open **Connections** in the environment's ThunderID console.
+
+### For Interactive Sign-In
+
+1. In your IdP, register an OIDC web application that uses authorization code.
+2. Add `<thunder-issuer-url>/gate/callback` as an allowed redirect URI.
+3. In ThunderID, add an **OpenID Connect Provider** connection.
+4. Enter the client ID, client secret, issuer, authorization endpoint, token endpoint, and JWKS endpoint.
+5. If the agent also exchanges existing tokens, enable token exchange for the connection and configure the accepted audience.
+
+ThunderID currently sends the client secret using `client_secret_post`; allow that method in the external IdP application.
+
+### For Token Exchange Only
+
+1. Add a **Trusted Token Issuer** connection.
+2. Enter the exact issuer value from the external token and the IdP's JWKS endpoint.
+3. Configure the audience that ThunderID should accept.
+
+Use the IdP's OIDC discovery document (`/.well-known/openid-configuration`) to confirm these values. See ThunderID's [OIDC provider guide](https://thunderid.dev/docs/v1.0.x/guides/identity-providers/add-oidc-provider/) for field-level help.
+
+## 3. Map External Attributes to the Local User Profile
+
+External IdPs and ThunderID may use different names for the same user information. **Attribute Mappings** translate the claims received from the external IdP into the attributes defined by a ThunderID user type.
+
+For example:
+
+| External attribute | Local attribute | Result |
+|---|---|---|
+| `email` | `username` | ThunderID uses the external email value as the local username. |
+| `given_name` | `firstName` | ThunderID stores the external given name in the local `firstName` attribute. |
+
+Configure a separate mapping set for each user type that may use the connection:
+
+1. Open the connection's **Attribute configuration**.
+2. Select the default user type, such as `Person`.
+3. If the external IdP sends different categories of users, enable user type resolution and map its claim values to the appropriate ThunderID user types.
+4. Under **Attribute Mappings**, add each external attribute and its corresponding local attribute.
+5. Save the connection.
+
+The selected user type determines which local attributes are available. A local attribute must exist in that user type's schema. Attribute mappings apply both when a user signs in and when the agent exchanges an external user token.
+
+:::important Attribute mapping does not grant MCP access
+Attribute mapping only builds the local representation of the external identity. Grant MCP access through local group assignment for interactive sign-in, or include the MCP scopes in the external token for token exchange. The next section explains both paths.
+:::
+
+If ThunderID should match the external identity to an existing local user, also configure **Account Linking** with a stable, unique attribute such as a verified email address. ThunderID first tries the external `sub`; account linking is used when that subject does not identify an existing user.
+
+See ThunderID's [Attribute Configuration](https://thunderid.dev/docs/v1.0.x/guides/identity-providers/add-oidc-provider/#attribute-configuration) reference for user type resolution, attribute mappings, and account linking.
+
+## 4. Give External Users MCP Permissions
+
+How you provide MCP permissions depends on the OBO journey.
+
+### Interactive Sign-In (Recommended)
+
+Provision the external user as a local ThunderID user and assign the user to the group that holds the MCP role. The sign-in flow in the next section can do this automatically the first time the user signs in.
+
+Use this path when the external IdP does not issue Agent Manager MCP scopes itself.
+
+### Token Exchange Only
+
+The external subject token must already contain the MCP scopes the agent requests. Configure the external IdP to issue scope names that match the scopes registered for the MCP proxy in Environment ThunderID.
+
+With this token-exchange-only path, ThunderID returns only scopes that are:
+
+- present in the external subject token;
+- requested by the agent; and
+- valid for the MCP resource named in `resource`.
+
+If the external IdP cannot issue those MCP scopes, use interactive sign-in and local group assignment.
+
+## 5. Configure Interactive Sign-In (Optional)
+
+Skip this section for token-exchange-only OBO.
+
+### Prepare the User Type and Group
+
+1. In ThunderID, open the user type that external users should receive, such as `Person`, and enable **Allow Self Registration**.
+2. Make sure the agent allows that user type. Open the agent's **Advanced** tab and check **Allowed User Types**.
+3. Ensure that exactly one of the agent's allowed user types has self-registration enabled. First-time sign-in fails when none or more than one is eligible.
+4. Open **Groups**, select the group that holds the MCP role, and copy its group ID. You will use this value in the provisioning step.
+
+### Create the Authentication Flow
+
+1. In the ThunderID navigation, go to **Flows**.
+2. Click **Create New Flow**, choose an **Authentication** flow, and give it a descriptive name, such as `Agent OIDC sign-in`.
+3. In the flow designer, expand **Executors** and add **OIDC Auth**.
+4. Select the **OIDC Auth** node and:
+   - choose the OIDC connection you created; and
+   - enable **Allow Authentication Without Local User** so a first-time external user can continue to provisioning.
+5. Add a sign-in view with a button and connect the button to the **OIDC Auth** node. The button is what redirects the user to the external IdP.
+6. From **Widgets**, add **Provisioning** after the OIDC Auth node.
+7. Select the **Provisioning** executor and set **Assign Group** to the group ID you copied earlier. This creates the local user and adds the user to the group on their first sign-in.
+8. Add an **Auth Assertion Generator** executor after Provisioning, then connect it to **END**.
+9. Connect the successful path in this order:
+
+   ```text
+   Sign-in button → OIDC Auth → Provisioning → Auth Assertion Generator → END
+   ```
+
+10. Connect failure paths to an error view so users receive a useful message instead of an unhandled flow error.
+11. Click **Save**.
+
+Account linking is configured on the OIDC connection's **Attribute configuration** tab, not in the flow designer. Configure it before testing the flow if an external identity should match an existing local user.
+
+### Assign the Flow to the Agent
+
+1. In ThunderID, go to **Agents** and open the agent.
+2. Open the **Flows** tab.
+3. Under **Sign-in Flow**, select the authentication flow you created.
+4. Save the agent.
+
+For more information, see ThunderID's [Connect an IdP to an Application](https://thunderid.dev/docs/v1.0.x/guides/identity-providers/connect-idp-to-application/#oauth-20-or-oidc) and [Provisioning executor](https://thunderid.dev/docs/v1.0.x/guides/flows/advanced-configurations/#user-provisioning-and-attributes) documentation.
+
+## 6. Configure the Agent Endpoint (Platform-Hosted Agents)
+
+This step controls who may invoke the agent. It is separate from the ThunderID connection that authorizes the later MCP call.
+
+If a platform-hosted agent receives the external IdP's token:
+
+1. [Add the IdP to the environment gateway](./configure-identity-providers-at-the-gateway.mdx).
+2. [Secure the agent with JWT authentication](./secure-agents-with-jwt-authentication.mdx) and select that IdP.
+3. Enable **Forward token to upstream** so the agent receives the validated caller token.
+
+An externally hosted agent must validate the incoming token at its own endpoint before using it as the subject token in an exchange.
+
+## 7. Repeat for Each Environment
+
+Each on-premises environment has its own ThunderID instance. Repeat the connection, user permission setup, agent grant, and any sign-in flow configuration in every environment where OBO is required.
+
+## Verify the Setup
+
+For interactive sign-in, confirm that the provisioned user belongs to the expected local group and receives only that group's MCP scopes.
+
+For token exchange, test once with an external subject token containing the requested MCP scope and once without it. The exchanged token must not gain a scope that was absent from the subject token.
+
+In both cases, also verify the token issuer, audience, user subject, Agent ID actor, and MCP resource.
+
+## Next Steps
+
+- [Set Up OBO for an Agent](./set-up-obo-for-an-agent.mdx)
+- [On-Behalf-Of (OBO) Access](../concepts/obo.mdx)

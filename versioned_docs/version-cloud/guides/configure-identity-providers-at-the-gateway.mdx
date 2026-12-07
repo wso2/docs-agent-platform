@@ -1,0 +1,49 @@
+---
+sidebar_position: 7
+---
+
+# Configure Identity Providers at the Gateway
+
+Add an identity provider (IdP) to an environment gateway when callers use tokens from that IdP to invoke a platform-hosted agent. The gateway validates the token before forwarding the request to the agent.
+
+You do not need to add the environment's own identity service; it is already available as `ThunderKeyManager`.
+
+:::note Gateway trust and OBO trust serve different purposes
+Gateway trust controls who may call the agent endpoint. An Identity Platform connection controls how an agent obtains delegated access to MCP tools. If a caller uses an external IdP token for both steps, configure the IdP in both places.
+:::
+
+## Before You Begin
+
+You need:
+
+- a gateway in the target environment; and
+- the external IdP's issuer and JWKS URI, or its OIDC discovery URL.
+
+## Add an Identity Provider
+
+1. Under **Infrastructure**, go to **Gateways** and open the target gateway.
+2. In **Identity Providers**, click **Add Identity Provider**.
+3. Select the environment if prompted.
+4. Enter a stable name for the provider.
+5. Either:
+   - enter the IdP's OIDC discovery URL and click **Fetch**; or
+   - enter the exact issuer and JWKS URI manually.
+6. Click **Add**.
+
+The provider becomes available when you configure JWT authentication for an agent endpoint.
+
+## Use the Provider on an Agent
+
+Follow [Secure Agents with JWT Authentication](./secure-agents-with-jwt-authentication.mdx), select the provider, and enable **Forward token to upstream** if the agent needs the validated caller token for OBO token exchange.
+
+## Remove an Identity Provider
+
+In the gateway's **Identity Providers** card, remove the provider and confirm the action.
+
+Any agent endpoint that accepts only this provider will reject its tokens after removal.
+
+## Notes
+
+- Provider names must be unique within a gateway.
+- The issuer must exactly match the token's `iss` claim.
+- Forwarded tokens are credentials. Agents must not log or persist them.

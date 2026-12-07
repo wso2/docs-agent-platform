@@ -1,0 +1,148 @@
+---
+sidebar_position: 23
+---
+
+# Set Up OBO for Users from Your Identity Provider
+
+Connect your organization's identity provider (IdP), such as Microsoft Entra ID, Okta, or Google, so an agent can call MCP tools with the permissions of the identity that invoked it.
+
+## Before You Begin
+
+You need:
+
+- an MCP role in Agent Manager containing the scopes users need;
+- access to your Identity Platform organization; and
+- the external IdP's issuer and JWKS endpoint.
+
+If users will sign in interactively, you also need permission to register an OIDC application in the external IdP.
+
+## 1. Choose the Connection Type
+
+Identity Platform supports two connection types for OBO:
+
+| OBO journey | Connection | Use it when |
+|---|---|---|
+| Interactive sign-in, with optional token exchange | **OpenID Connect Provider** | The agent can redirect the user to sign in. This connection supports sign-in flows, local user profiles, account linking, and authorization mapping. |
+| Token exchange only | **Trusted token issuer** | A caller application already has the user's JWT and the agent needs a non-interactive exchange. This connection requires no OAuth client ID, client secret, or redirect URI. |
+
+:::tip Recommended approach
+Use an **OpenID Connect Provider with interactive sign-in** when the agent can redirect the user. Choose **Trusted token issuer** when the caller has already authenticated the user and only token exchange is required.
+:::
+
+## 2. Create the Connection
+
+Follow the path for the connection type you selected.
+
+### OpenID Connect Provider
+
+First register Identity Platform in the external IdP:
+
+1. In the external IdP, create an OIDC web application that uses authorization code.
+2. Add the redirect URI shown while creating the Identity Platform connection.
+3. Allow the `client_secret_post` client authentication method.
+4. Note the client ID, client secret, issuer, authorization endpoint, token endpoint, and JWKS endpoint.
+
+Then create the connection:
+
+1. In Identity Platform, switch to the organization view and go to **Connections**.
+2. Add an **OpenID Connect Provider**.
+3. Enter the values from the external IdP and create the connection.
+4. If the agent will also exchange existing user tokens, open the connection's federation settings and turn on **Enable token exchange**.
+5. For token exchange, configure:
+   - **Issuer**: the exact value of the external token's `iss` claim.
+   - **JWKS endpoint**: the endpoint used to verify token signatures.
+   - **Trusted token audience**: an additional accepted `aud` value, when the external token is not issued for the Identity Platform issuer.
+6. Save the connection.
+
+### Trusted Token Issuer
+
+1. In Identity Platform, switch to the organization view and go to **Connections**.
+2. Click **Add custom connection** and select **Trusted token issuer**.
+3. Enter a recognizable name for the issuer.
+4. Enter the **Issuer URI**. It must exactly match the external token's `iss` claim.
+5. Enter the **JWKS endpoint** used to verify the token signature.
+6. Turn on **Enable token exchange**.
+7. If the external token's audience is not the Identity Platform issuer, enter the accepted value in **Trusted token audience**.
+8. Leave **ID-JAG** disabled for this OBO token-exchange setup.
+9. Create the connection.
+
+The trusted issuer connection is intentionally smaller than a full OIDC connection. It validates and exchanges existing JWTs, but it cannot redirect users to an external sign-in page.
+
+## 3. Map External Attributes (OIDC Provider Only)
+
+Skip this section for a Trusted Token Issuer.
+
+An OIDC Provider can translate external claims into attributes in the Identity Platform user profile. For example:
+
+| External attribute | Local attribute | Result |
+|---|---|---|
+| `email` | `username` | Identity Platform uses the external email value as the local username. |
+| `given_name` | `firstName` | Identity Platform stores the external given name in the local `firstName` attribute. |
+
+1. Open the OIDC connection's **Attribute configuration**.
+2. Select the default user type, such as `Person`.
+3. If the IdP sends different categories of users, enable user type resolution and map its claim values to the appropriate local user types.
+4. Under **Attribute Mappings**, add each external attribute and its corresponding local attribute.
+5. Configure **Account Linking** with a stable, unique attribute if external identities should match existing local users.
+6. Save the connection.
+
+Attribute Mapping describes the user's local profile. It does not grant MCP roles or scopes.
+
+## 4. Map External Identities to MCP Permissions
+
+Configure **Authorization Mapping** on either connection type. It translates external token claims into local roles, groups, or permissions.
+
+For example, map the external `groups` value `support-team` to an Agent Manager role containing `tickets:read`.
+
+1. Open the connection:
+   - For an OIDC Provider, go to **Attribute configuration** → **Authorization Mapping**.
+   - For a Trusted Token Issuer, open its **Attribute configuration** tab.
+2. Add an authorization mapping.
+3. Select a stable claim, such as `groups`, `roles`, or another entitlement claim.
+4. Map the allowed claim values to the Agent Manager role that contains the MCP scopes.
+5. Save the connection.
+
+Use narrowly scoped mapping rules. A user that does not satisfy the required mapping must not receive the MCP permissions.
+
+## 5. Configure Interactive Sign-In (OIDC Provider Only)
+
+Skip this section for a Trusted Token Issuer.
+
+1. Follow Identity Platform's [Connect an IdP to an Application](https://choreolabs.com/documentation/identity-and-access-management/cloud/guides/integrations/identity-providers/connect-idp-to-application/#oauth-20-or-oidc) guide to create an authentication flow that uses the OIDC connection. Complete the OIDC executor, provisioning, assertion generation, and failure paths described in that guide, then save the flow.
+2. Return to Agent Manager and open the agent.
+3. Go to **Security** → **Agent ID** → **Delegated Access (OBO)** and click **Configure in Identity Platform**.
+4. In Identity Platform, open the agent's **Flows** tab.
+5. Under **Sign-in Flow**, select the authentication flow you created.
+6. Save the agent.
+
+## 6. Deploy the Changes
+
+Create a new Identity Platform project version and deploy the agent and connection changes to every environment where the agent uses OBO.
+
+## 7. Configure the Agent Endpoint (Platform-Hosted Agents)
+
+This step controls who may invoke the agent. It is separate from the Identity Platform connection that authorizes the later MCP call.
+
+If a platform-hosted agent receives an external IdP token:
+
+1. [Add the IdP to the environment gateway](./configure-identity-providers-at-the-gateway.mdx).
+2. [Secure the agent with JWT authentication](./secure-agents-with-jwt-authentication.mdx) and select that IdP.
+3. Enable **Forward token to upstream** so the agent receives the validated caller token.
+
+An externally hosted agent must validate the incoming user token at its own endpoint before using it as the subject token in an exchange.
+
+## Verify the Setup
+
+For interactive sign-in, sign in through the agent and confirm that Identity Platform applies the expected authorization mapping.
+
+For token exchange:
+
+1. Exchange a valid JWT from the configured issuer.
+2. Confirm that a matching identity receives only the mapped MCP scopes.
+3. Repeat with an identity that does not match the authorization rule and confirm those scopes are not issued.
+4. Verify the resulting token's user subject, Agent ID actor, target MCP resource, and audience.
+
+## Next Steps
+
+- [Set Up OBO for an Agent](./set-up-obo-for-an-agent.mdx)
+- [On-Behalf-Of (OBO) Access](../concepts/obo.mdx)

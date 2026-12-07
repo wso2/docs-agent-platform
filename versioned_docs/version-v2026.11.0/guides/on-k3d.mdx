@@ -5,7 +5,7 @@ sidebar_position: 2
 import AmpInstallation from './_partials/_amp-installation.mdx';
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
-import InstallCommandBuilder from '@site/src/components/InstallCommandBuilder';
+import K3dInstallCommand from './_partials/_k3d-install-command.mdx';
 
 # On k3d (Locally)
 
@@ -112,17 +112,7 @@ One script creates the cluster and installs every plane, plus Agent Manager. Pic
 - **Project**: `wso2-agent-manager` for a subscription, or `wso2-agent-manager-evaluations` for an evaluation.
 - **Version**: the newest update is selected. Pick an earlier version only if WSO2 asked you to install it.
 
-<InstallCommandBuilder
-  base="curl -fsSL https://github.com/wso2/agent-manager/releases/download/amp/v2026.11.0/k3d-install-subscription.sh | bash -s --"
-  projects={[
-    {value: 'wso2-agent-manager', label: 'wso2-agent-manager (subscription)'},
-    {value: 'wso2-agent-manager-evaluations', label: 'wso2-agent-manager-evaluations (evaluation)'},
-  ]}
-  versions={[
-    {value: '2026.11.0-u1', label: '2026.11.0-u1 (latest)'},
-    {value: '2026.11.0', label: '2026.11.0'},
-  ]}
-/>
+<K3dInstallCommand />
 
 The script asks for your registry credentials. See [About the STS Release](./install-with-a-wso2-subscription.mdx#one-command) for its options.
 

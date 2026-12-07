@@ -14,7 +14,7 @@ Make sure you have:
 
 - an agent with an active Agent ID in the target environment;
 - an OAuth-secured MCP proxy with scopes assigned to its tools;
-- an Agent ID role containing the MCP scopes the agent may request;
+- an Agent ID role containing the required MCP scopes and assigned to the agent;
 - access to the corresponding Identity Platform project; and
 - an external identity-provider connection whose authorization mapping grants the required MCP permissions to invoking identities.
 
@@ -29,14 +29,24 @@ For interactive sign-in, you also need a redirect URI where the agent or caller 
 
 You can enable both. Token exchange is non-interactive and does not display a sign-in or consent page.
 
-## 2. Open the Agent in Identity Platform
+## 2. Give the Agent MCP Permissions
+
+Assign the MCP role to the Agent ID, directly or through a group:
+
+1. At the organization level in Agent Control Plane, go to **Agent identities** → **Roles**.
+2. Select the environment and open the role containing the required MCP scopes.
+3. On the **Agents** tab, add the agent and save your changes.
+
+The delegated token is narrowed to the permissions allowed for both the invoking identity and the Agent ID. If the role is not assigned to the agent, the delegated token can omit the requested MCP scopes. For the complete assignment flow, see [Give agents access](../../administer/agent-identity-groups-and-roles.mdx#give-agents-access).
+
+## 3. Open the Agent in Identity Platform
 
 1. In Agent Control Plane, open the agent.
 2. In the left navigation, under **Security**, click **Agent ID**.
 3. Select the environment where you want to enable OBO.
 4. Under **Delegated Access (OBO)**, click **Configure in Identity Platform**.
 
-## 3. Enable the Required Grant
+## 4. Enable the Required Grant
 
 In Identity Platform:
 
@@ -53,7 +63,7 @@ Keep `client_credentials` enabled because the agent uses its own token to identi
 
 For the identity-side settings, see Identity Platform's [On-Behalf-Of User guide](https://choreolabs.com/documentation/identity-and-access-management/cloud/guides/agents/authentication/on-behalf-of-user/).
 
-## 4. Deploy the Identity Change
+## 5. Deploy the Identity Change
 
 Identity Platform changes take effect after you deploy them:
 
@@ -64,7 +74,7 @@ Identity Platform changes take effect after you deploy them:
 
 See [Deploy a version](https://choreolabs.com/documentation/identity-and-access-management/cloud/guides/deploy/deploy-a-version/) for the complete deployment flow.
 
-## 5. Implement the Selected Journey
+## 6. Implement the Selected Journey
 
 Agent Control Plane supplies the Agent ID configuration. Your agent or caller application must use it when obtaining an MCP token.
 
@@ -100,7 +110,7 @@ Platform-hosted agents receive Agent ID configuration through their runtime envi
 The `resource` value identifies the MCP proxy for which the token is issued. Request a separate token when the agent needs a different MCP proxy.
 :::
 
-## 6. Call the MCP Proxy
+## 7. Call the MCP Proxy
 
 Send the delegated token in the MCP request's `Authorization: Bearer <delegated-token>` header. Keep caller and delegated tokens only for the current request, do not log them, and do not reuse a delegated token for another identity or resource.
 

@@ -62,6 +62,14 @@
   border-color: var(--ifm-color-primary);
 }
 
+/* In light mode the brand orange is only about 2.5:1 against the light
+   backgrounds, too faint to show keyboard focus. Add a darker orange ring
+   (over 4:1) on :focus-visible. Dark mode already meets 3:1. */
+[data-theme='light'] .field select:focus-visible {
+  outline: 2px solid #c4501a;
+  outline-offset: 2px;
+}
+
 [data-theme='dark'] .field select {
   background-color: #1a1a1a;
   border-color: #2a2a2a;

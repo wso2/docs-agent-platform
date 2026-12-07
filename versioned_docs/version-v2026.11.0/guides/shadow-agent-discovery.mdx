@@ -1,0 +1,500 @@
+---
+sidebar_position: 33
+description: Find the agents your organization runs outside Agent Manager on AI platforms, in source code, or in your own inventory, and list them as unmanaged agents.
+toc_max_heading_level: 2
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+# Shadow Agent Discovery
+
+Shadow Agent Discovery finds the agents your organization runs outside WSO2 Agent Manager: on AI platforms, in source code repositories, or in an inventory you keep. It lists them as unmanaged agents in the [Agent Registry](./agent-registry.mdx). There you can review each one and bring it under management.
+
+## How Shadow Agent Discovery Works
+
+You add a **source** for each place where agents can run. The Console also calls a source a **connector**. There are three kinds of source:
+
+| Source | How agents are found | Credential stored in Agent Manager |
+|---|---|---|
+| **AI platforms**: OpenAI, Anthropic, Amazon Bedrock, Google Agent Platform, and Microsoft Foundry | Each time you run a scan, Agent Manager calls the platform's API with a read-only credential and lists the agents on the platform. | A read-only credential for the platform, encrypted. |
+| **Source code repositories**: GitHub | Agent Manager does not connect to GitHub. You copy a scan command from the Console and run it on your own machine. The command reads your repositories' code on that machine and finds the agents in it. It saves the agents it found to a file on that machine, and then uploads them to Agent Manager, or you upload the file in the Console. Your code stays on your machine. | None. To scan private repositories, the command asks for a GitHub token when it runs. The token stays on your machine. |
+| **Bring your own inventory** | Nothing is scanned. You upload a JSON, CSV, or Excel file that lists the agents you already know about, and Agent Manager adds them. | None. |
+
+Agent Manager stores only agent metadata, such as names, models, tool names, and IDs. It never stores agent instructions, prompts, tool definitions, conversations, source code, or secrets. A scan never changes anything on a platform or in a repository.
+
+## Prerequisites
+
+- The **Agent Manager Admin** role. It is the only predefined role that can use Shadow Agent Discovery. See [Authorization](../reference/authorization.mdx).
+- For each AI platform you add:
+    - A read-only credential. The **AI platforms** tab of [Step 2](#step-2-add-a-source-and-find-agents) describes what to create for each platform.
+    - Network access from Agent Manager to the platform's API. By default, Agent Manager connects only to public `https://` addresses, and it does not send requests through a proxy, even when `HTTPS_PROXY` is set.
+    - If your organization reaches the platform through its own gateway or proxy instead, two changes are needed:
+        1. When you add the source, change its endpoints to your gateway's address. See the **AI platforms** tab of [Step 2](#step-2-add-a-source-and-find-agents).
+        2. An operator sets the Helm value `agentManagerService.config.shadowAgents.allowPrivateEndpoints: true` in the `wso2-agent-manager` chart. This lets Agent Manager connect to private addresses and to `http://` addresses. It is `false` by default.
+- For GitHub:
+    - Source code scans turned on. They are on by default. To turn them off, an operator sets the Helm value `agentManagerService.config.shadowRunner.enabled: false`. While they are off, you can add a GitHub source, but you cannot get a scan command.
+    - A machine to run the scan command, with Docker and a POSIX shell, such as Linux, macOS, or WSL on Windows. Run the command from a folder that Docker can write to, such as a folder under your home directory. The command pulls the public scanner image `ghcr.io/wso2/amp-agent-discovery-scanner`, which needs no sign-in.
+    - For the command to upload its results: network access from that machine to Agent Manager, at the address shown as `AMP_URL` in the command. An operator sets this address with the Helm value `agentManagerService.config.serverPublicURL`. Without this access, upload the results file in the Console instead.
+    - To scan private repositories: a read-only GitHub token.
+
+## Step 1: Open Shadow Agent Discovery
+
+1. In the Console, click the organization name in the top navigation to go to the organization level.
+2. In the left navigation, click **Shadow Agent Discovery**.
+
+The page has three tabs:
+
+- **Overview**: the number of **Unmanaged agents**, **Managed** agents (the discovered agents you manage), and **Connectors** (sources of every kind). It also shows the latest scan, with **View agents** and **All scans**.
+- **Sources**: the sources you added, with a **Search connectors** box and **Add source**.
+- **Scans**: every scan and inventory upload.
+
+![Overview tab with the agent and connector counts, the latest scan, and the agents by source](../img/shadow-agent-discovery/overview.png)
+
+On the **Overview** tab, **Agents by source** shows how many agents each platform has. The counts include the agents you manage. Inventory agents are counted as **Your inventory**. Click a platform to open its unmanaged agents in the Agent Registry. To open all the unmanaged agents, click **View unmanaged agents** next to the tabs.
+
+Before your first scan, the **Overview** tab guides you through adding a source and running a scan. The **Sources** tab has a tab for each kind of source: **AI platforms**, **Source code**, and **Inventory**.
+
+![Sources tab with the AI platforms tab open, listing five connectors with their last test](../img/shadow-agent-discovery/sources.png)
+
+## Step 2: Add a Source and Find Agents
+
+Select the tab for the kind of source you want to add. Each tab takes you from adding the source to finding its agents.
+
+<Tabs queryString="source">
+<TabItem value="ai-platforms" label="AI platforms" default>
+
+### Add an AI Platform Source
+
+1. On the **Sources** tab, click **Add source**.
+2. Under **Choose where to discover agents**, click the platform.
+
+   ![Add a source page with the AI platforms and Source code repositories groups](../img/shadow-agent-discovery/add-source.png)
+
+   The platform's form opens. To select another platform, click **Back to Add a source**.
+
+3. Check the **Name** of the source. It is filled in, such as **OpenAI connector**, and can be up to 100 characters. Names must be unique in the organization, regardless of case.
+4. Enter the credential and settings for the platform, as described in the sections below.
+5. Optional: click **Test connection** to check the credential and endpoints before you add the source. Nothing is saved.
+6. Click **Add source**.
+
+An organization can have up to 50 sources.
+
+The form of each AI platform also has these parts:
+
+- **What does Agent Manager list?** names what a scan lists. Click **See what it lists** to see each read-only API call a scan makes, and what is **Not read or listed**.
+
+  ![What Agent Manager lists dialog for Amazon Bedrock, with each read-only call and what is not read or listed](../img/shadow-agent-discovery/what-agent-manager-lists.png)
+
+- The official API endpoints are filled in for you. Depending on the platform, they are under **Endpoints**, under each service in **Services to scan**, or under **Advanced configuration**. Placeholders such as `{region}` are filled in for each region or location you add. Change an endpoint only to reach the platform through a host you trust, because the credential is sent to it. A changed endpoint shows **Not the official endpoint** with the official address. On the **Sources** tab, a source with such an endpoint has a warning icon next to its name.
+
+#### OpenAI
+
+Shadow Agent Discovery lists the agents in each OpenAI project with the [Agents API](https://developers.openai.com/api/docs/guides/agents-api/overview) (`GET /v1/agents`).
+
+Prepare one read-only API key per project, ideally a service account key with the `api.agents.read` scope (or `api.all.read`). An Admin API key cannot list agents. See [Managing projects in the API platform](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform).
+
+Under **Project keys**, click **Add**, then enter a label for the project and its key. Add a row for each project. OpenAI finds the project from the key itself, so the label is only a name. It is shown as the agents' scope.
+
+![OpenAI source form with two project keys](../img/shadow-agent-discovery/openai-form.png)
+
+A scan reads each agent's ID, name, model, creation time, tool types and names, and the label and URL origin of each MCP server. It does not read agent instructions or metadata, tool parameters, MCP server credentials, conversations, responses, files, or vector stores.
+
+#### Anthropic
+
+Shadow Agent Discovery lists the [Claude Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview) in each Anthropic workspace (`GET /v1/agents`, archived agents included). The Console calls them Claude agents.
+
+Prepare an API key for each workspace, or a service account key added to the workspaces, and the workspace ID (`wrkspc_...`). See [Anthropic workspaces](https://platform.claude.com/docs/en/manage-claude/workspaces).
+
+Under **Workspace keys**, click **Add**, then enter the workspace ID and its key. Add a row for each workspace.
+
+![Anthropic source form with two workspace keys](../img/shadow-agent-discovery/anthropic-form.png)
+
+A scan reads each agent's ID, name, model, creation and archive time, tool types and names, MCP server names and URL origins, and skill IDs. It does not read system prompts, custom tool descriptions or input schemas, sessions, messages, or files.
+
+#### Amazon Bedrock
+
+Shadow Agent Discovery lists three kinds of agent in each AWS region you add:
+
+- [Amazon Bedrock AgentCore](https://docs.aws.amazon.com/bedrock-agentcore-control/latest/APIReference/API_ListAgentRuntimes.html) runtimes. A runtime that hosts an MCP server is not an agent and is left out.
+- Agents recorded in the AWS Agent Registry. Each record of the agent type is listed as an agent. Other records, such as MCP servers, are left out. If a record was created from an AgentCore runtime that the scan also found, both describe the same agent, so it is listed once, as that runtime.
+- Classic [Amazon Bedrock agents](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_ListAgents.html) and their action groups.
+
+Prepare an [access key](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html) for an IAM user, and attach the following policy to that user. The policy allows only read and list actions.
+
+AWS has no ready-made managed policy that allows all of these actions. It has no read-only managed policy for AgentCore, and `AmazonBedrockReadOnly` and `AgentRegistryReadOnlyAccess` each allow only some of the actions. So [create the policy yourself](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_create-console.html) from this JSON:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "bedrock-agentcore:ListAgentRuntimes",
+        "bedrock-agentcore:GetAgentRuntime",
+        "agent-registry:ListRegistries",
+        "agent-registry:ListRegistryRecords",
+        "bedrock:ListAgents",
+        "bedrock:GetAgent",
+        "bedrock:ListAgentActionGroups"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
+```
+
+The policy covers all three kinds of agent. If you do not plan to scan one of them, you can remove its actions from the policy, and clear that service under **Services to scan** in the form:
+
+- AgentCore runtimes: the actions that start with `bedrock-agentcore:`
+- AWS Agent Registry: the actions that start with `agent-registry:`
+- Classic Amazon Bedrock agents: the actions that start with `bedrock:`
+
+Fill in the form:
+
+1. Under **Regions**, enter each AWS region code, such as `us-east-1`, and press **Enter** after each one.
+2. Enter the **Access key ID** and **Secret access key**.
+3. Under **Services to scan**, clear any service you do not want to scan. All three are selected by default, and at least one is required. Each service shows its endpoint for every region you add.
+
+![Amazon Bedrock source form with two regions, an access key, and the three services to scan](../img/shadow-agent-discovery/bedrock-form.png)
+
+**Advanced configuration** has optional settings for temporary or cross-account credentials:
+
+| Field | When to use it |
+|---|---|
+| **Session token (optional)** | The access key is a [temporary credential](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_use-resources.html) from AWS STS. Enter the session token that came with it. |
+| **Role to assume (optional)** | Agent Manager should read through a [cross-account](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_common-scenarios_aws-accounts.html) read-only role, such as `arn:aws:iam::123456789012:role/AmpShadowDiscovery`. The access key is then used only to call [STS AssumeRole](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html). Attach the read-only policy above to the role, and allow the key's user `sts:AssumeRole` on it. Agent Manager does not send an external ID, so the role's trust policy must not require one (an `sts:ExternalId` condition). When you enter a role, the **AWS STS** endpoint of each region appears under the field. |
+
+![Advanced configuration of the Amazon Bedrock form with a session token, a role to assume, and the AWS STS endpoints](../img/shadow-agent-discovery/bedrock-advanced-configuration.png)
+
+A scan does not read:
+
+- Runtime environment variables, descriptions, authorizers, and network settings.
+- Classic agent instructions and prompt overrides.
+- Registry record descriptors and custom metadata.
+- Invocations, sessions, and memory.
+
+#### Google Agent Platform
+
+Shadow Agent Discovery lists the [Agent Runtime engines](https://docs.cloud.google.com/gemini-enterprise-agent-platform/reference/rest/v1/projects.locations.reasoningEngines/list) (reasoning engines) and Agent Registry agents in each Google Cloud project and location.
+
+Prepare a [service account key](https://docs.cloud.google.com/iam/docs/keys-create-delete) in JSON for a service account with the read-only role of each service you scan:
+
+- `roles/aiplatform.viewer`: lists Agent Runtime engines.
+- `roles/agentregistry.viewer`: lists Agent Registry agents. `roles/dialogflow.viewer` is not enough. See [Agent Registry roles and permissions](https://docs.cloud.google.com/agent-registry/roles-permissions).
+
+Agent Manager uses the key only to get a short-lived access token from Google, and uses the token only for read-only list calls, such as listing agents and locations.
+
+Fill in the form:
+
+1. Under **Project IDs**, enter each Google Cloud [project ID](https://docs.cloud.google.com/resource-manager/docs/creating-managing-projects#identifiers) and press **Enter** after each one.
+2. Keep **Find every location automatically** selected to scan every location where Agent Runtime and the Agent Registry are available to each project. To scan only some locations, clear it and enter the **Locations**, such as `us-central1`. Finding every location makes a scan of this connector take longer, because it checks each location.
+3. Paste the contents of the key file into **Service account key (JSON)**.
+4. Under **Services to scan**, clear **Scan Agent Runtime engines** or **Scan the Agent Registry** if you do not want to list that kind of agent. Both are selected by default, and at least one is required.
+
+![Google Agent Platform source form with a project ID, automatic locations, and the two services to scan](../img/shadow-agent-discovery/google-form.png)
+
+**Advanced configuration** has the **OAuth token endpoint**, where the key is exchanged for a token. When you enter locations yourself, it also has **Include the global Agent Registry location and the us/eu multi-regions**, selected by default.
+
+A scan does not read:
+
+- Engine environment variables, secrets, and source packages.
+- Agent card content, skill descriptions, and examples.
+- Sessions, memories, and queries.
+
+#### Microsoft Foundry
+
+Shadow Agent Discovery lists the agents in your [Microsoft Foundry](https://learn.microsoft.com/en-us/azure/foundry/agents/overview) projects on Azure. It can also list classic agents, the older kind of Foundry agent that Microsoft retires on 31 March 2027.
+
+Agent Manager signs in to Azure as an app. Set up the app in Microsoft Entra ID and give it read-only access:
+
+1. [Register an app](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) in Microsoft Entra ID, and [add a client secret](https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-credentials) to it. Note the app's [directory (tenant) ID](https://learn.microsoft.com/en-us/entra/fundamentals/how-to-find-tenant), its application (client) ID, and the client secret value. You enter them in the form.
+2. Create a [custom role](https://learn.microsoft.com/en-us/azure/role-based-access-control/custom-roles) from the following JSON. The built-in Azure roles do not fit: the **Reader** role cannot read agents, and the **Foundry User** role can also create, delete, and run agents.
+
+    ```json
+    {
+      "Name": "Agent Manager Foundry Discovery Reader",
+      "IsCustom": true,
+      "Actions": [
+        "Microsoft.Resources/subscriptions/read",
+        "Microsoft.CognitiveServices/accounts/read",
+        "Microsoft.CognitiveServices/accounts/projects/read"
+      ],
+      "NotActions": [],
+      "DataActions": [
+        "Microsoft.CognitiveServices/accounts/AIServices/agents/read"
+      ],
+      "NotDataActions": [],
+      "AssignableScopes": ["/subscriptions/<subscription-id>"]
+    }
+    ```
+
+    In `AssignableScopes`, replace `<subscription-id>` with the ID of a subscription to scan. Add a `/subscriptions/<subscription-id>` entry for each subscription.
+
+3. [Assign the role](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-assignments-portal) to the app on each subscription to scan.
+
+In Azure, permission to read agents also allows reading their threads and messages. Agent Manager uses it only to list agents.
+
+Fill in the form:
+
+1. Enter the **Directory (tenant) ID**, **Application (client) ID**, and **Client secret** of the app.
+2. Keep **Scan every subscription the app can read** selected, or clear it and enter the **Subscription IDs** to scan. See [Get subscription and tenant IDs in the Azure portal](https://learn.microsoft.com/en-us/azure/azure-portal/get-subscription-tenant-id).
+3. Keep **Also list classic agents (retires 31 March 2027)** selected to also list classic agents.
+
+![Microsoft Foundry source form with the tenant ID, client ID, client secret, and scan options](../img/shadow-agent-discovery/foundry-form.png)
+
+**Advanced configuration** has the **Microsoft Entra login** and **Azure Resource Manager** endpoints.
+
+A scan does not read:
+
+- Agent instructions, environment variables, and MCP headers and authorization.
+- Tool schemas and arguments.
+- Threads, messages, and runs.
+
+### Test a Connector
+
+Test a connector to check that its credential can read every agent listing before you scan. To test a source before you add it, use **Test connection** on its form.
+
+1. On the **Sources** tab, open the **AI platforms** tab.
+2. Click the **Test connector** icon on the connector's row.
+
+The test makes one read for each agent listing and shows the result of each check. A failed check, such as **Sign-in failed** or **Permission denied**, names the agents a scan would miss. The **Last test** column then shows **OK** or **Failed**, with the time of the test. It shows **Not tested** until the first test.
+
+![Test dialog of an Amazon Bedrock connector with three passing checks](../img/shadow-agent-discovery/test-connector.png)
+
+### Run a Scan
+
+A scan lists the agents of your AI platform connectors in the background, with read-only calls.
+
+1. On the **Sources** tab, open the **AI platforms** tab and click **Run scan**.
+2. Select **All connectors**, or select **Choose connectors** and then the connectors to scan.
+3. Click **Start scan**.
+
+![Run a scan dialog with Choose connectors selected](../img/shadow-agent-discovery/run-scan.png)
+
+To scan one connector, click the **Scan this connector** icon on its row instead.
+
+Only one scan runs at a time in an organization. While it runs, the **Run scan** button reads **Scan running…**, and a notice on the **Sources** tab shows the scan's progress, with **View scan** and **Cancel scan**. Each connector in the scan shows **Scanning**. When the scan ends, the notice shows how many agents it found.
+
+</TabItem>
+<TabItem value="github" label="GitHub">
+
+A GitHub source finds agents in the code of the repositories of a GitHub organization or user account. You add the source in the Console, then run a scan command on your own machine with Docker. The command downloads each repository, finds the agents in it, and deletes the code before it moves to the next repository. Agent Manager never receives your code or your GitHub token.
+
+### Add the GitHub Source
+
+1. To scan private repositories, create a [GitHub token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) with read-only access to them. The command asks for it when it runs.
+2. On the **Sources** tab, click **Add source**, then click **GitHub** under **Source code repositories**.
+3. Enter the **Organization or user account**. Only organizations and user accounts on github.com can be scanned. Self-hosted GitHub servers (GitHub Enterprise Server and GHE.com) are not supported.
+4. Enter the **Repositories** to scan and press **Enter** after each one, or select **Scan every repository**.
+5. Check what to scan:
+    - **Include private repositories** is selected by default. Clear it to scan only public repositories.
+    - **Also read CI pipeline definitions** is selected by default. It also reads the GitHub Actions workflows in `.github/workflows`.
+6. Under **Scan command**, next to the form, turn on the options you need. Both are off by default.
+    - **AI-enhanced detection**: your own LLM checks the matches that the detection rules cannot prove.
+    - **Upload results directly**: when the scan ends, the command asks to upload its results to Agent Manager. Without it, you upload the results file in the Console.
+7. Click **Add source and get command**.
+
+![GitHub source form with one repository and the Scan command panel](../img/shadow-agent-discovery/github-form.png)
+
+### Copy the Command
+
+The command appears under **Scan command**.
+
+1. Copy the command with its copy button.
+2. Click **Done**. The command is not shown again.
+
+The source now has a scan that shows **Waiting for results** on the **Scans** tab until you upload its results.
+
+With **Upload results directly**, the command holds a scan token that is valid for one hour. The Console shows the token as dots (`••••••••`), so a command that you select and copy by hand cannot run.
+
+### Run the Command
+
+1. Open a terminal on your own machine, in a folder that Docker can write to, and run the command.
+2. Answer its questions. It asks only for what it needs:
+    - A read-only GitHub token, if the source includes private repositories.
+    - Your LLM provider (`openai` or `anthropic`), address, model, and API key, if AI-enhanced detection is on.
+3. Check the list of repositories, and enter `y` to start the scan.
+
+When the scan ends, the command shows the agents it found and always saves them in a `results-<scan-id>.json` file in the same folder. With **Upload results directly**, it also uploads them, as described in the next section.
+
+- **Scan many repositories**: without a GitHub token, GitHub allows about 25 repositories an hour. To scan more, even public repositories, pass a token to the command. Set the token in your terminal with `export GITHUB_TOKEN=<your-token>`, and add `-e GITHUB_TOKEN \` to the `docker run` command, on a new line after `-v "$PWD:/out" \`. The command then uses the token without asking for it.
+- **Limit AI checks**: with AI-enhanced detection, a scan sends up to 1,000 requests to your LLM. To change this, add `--max-ai-checks <n>` after `scan`, with a number from 1 to 10,000.
+
+### Upload the Results
+
+With **Upload results directly**, the command saves the results file and then asks `Upload the results to Agent Manager now? (Y/n)`. Press **Enter** to upload.
+
+Otherwise, or if the upload fails or the token has expired, upload the file in the Console:
+
+1. On the **Scans** tab, click the **Upload results** icon on the scan's row.
+2. Select the `results-<scan-id>.json` file, and check the preview.
+3. Click **Upload**.
+
+![Upload results dialog with a preview of the results file of a GitHub scan](../img/shadow-agent-discovery/upload-results.png)
+
+Upload the file to the scan whose ID is in its name. A scan accepts results only once. A scan that is waiting for results also ends without them when a newer scan of the same source gets its results first.
+
+### Check the Results
+
+On the **Scans** tab, click **View scan** on the scan's row. The scan shows **Succeeded**, **Partly failed** if some repositories could not be listed or scanned, or **Failed** if no repository could be scanned. Click **Show *N* scanned repositories** to see each repository. Repositories that could not be scanned keep the agents found earlier.
+
+The agents found appear as unmanaged agents in the [Agent Registry](./agent-registry.mdx). The command finds agents built with common agent frameworks in Python, TypeScript and JavaScript, C#, and Ballerina, and skips test code. Ballerina agents are found only with AI-enhanced detection. On the scan's page, an agent that only your LLM confirmed shows an **AI** label, so check its evidence before you act on it.
+
+### Scan Again
+
+Each command runs one scan. To scan the repositories again, get a new command:
+
+1. On the **Sources** tab, open the **Source code** tab.
+2. Click the **Generate command** icon on the source's row.
+3. Turn on **AI-enhanced detection** or **Upload results directly** if you need them.
+4. Click **Generate**, and copy the command with its copy button.
+
+![Generate scan command dialog with a command that uploads its results](../img/shadow-agent-discovery/github-scan-command.png)
+
+Then run the command and upload its results, as above. Editing the source and clicking **Save and get command** also gives a new command.
+
+</TabItem>
+<TabItem value="inventory" label="Bring your own inventory">
+
+Bring your own inventory adds agents from a file that you upload. Use it for agents that no connector can find. For example, if you find agents with your own analysis, such as of Kubernetes workloads, network logs, or other systems, run that analysis on your side, save the agents it finds in a file, and upload the file here. You can also upload agents that you track in a spreadsheet.
+
+### Prepare the File
+
+List your agents in a JSON, CSV, or Excel file. To start from an example, click **Download template** on the **Inventory** tab. The template has every column of the format and two example agents.
+
+The file can be:
+
+- **JSON**: an object with an `agents` array, or an array, with one object per agent.
+- **CSV**: UTF-8 with the column names in the first row, then one row per agent. Columns can be separated by commas or semicolons.
+- **Excel**: an `.xlsx` file. Only the first sheet is read. The older `.xls` format is not supported.
+
+| Field | Required | Description |
+|---|---|---|
+| `id` | Yes | A unique ID for the agent in your inventory, up to 256 characters. The next upload matches agents by this ID. |
+| `name` | Yes | The agent's name |
+| `description` | No | What the agent does |
+| `source` | No | Where the agent runs or was built, such as a platform or a team's service |
+| `url` | No | An `http` or `https` link to the agent. Only the scheme, host, and path are kept. |
+| `framework` | No | The agent framework, such as LangGraph or CrewAI |
+| `model` | No | The model the agent uses |
+| `version` | No | The agent's version |
+| `status` | No | The agent's status in your inventory, such as active or inactive |
+| `scope` | No | Where the agent belongs, such as an environment, a team, or a project |
+| `ownerName` | No | The name of the agent's owner |
+| `ownerEmail` | No | The owner's email address |
+| `createdAt` | No | A date (`2026-01-15`) or a date and time (`2026-01-15T09:30:00Z`) |
+| `labels` | No | `key=value` pairs separated by semicolons. In JSON, an object of text values. |
+
+<Tabs>
+<TabItem value="csv" label="CSV" default>
+
+```text
+id,name,description,framework,model,scope,ownerName,ownerEmail,createdAt,labels
+hr-onboarding-bot,HR onboarding assistant,Answers new-hire questions.,LangGraph,gpt-4o,production,Jane Perera,jane.perera@example.com,2026-03-10,team=hr;region=eu
+```
+
+</TabItem>
+<TabItem value="json" label="JSON">
+
+```json
+{
+  "agents": [
+    {
+      "id": "hr-onboarding-bot",
+      "name": "HR onboarding assistant",
+      "description": "Answers new-hire questions.",
+      "framework": "LangGraph",
+      "model": "gpt-4o",
+      "scope": "production",
+      "ownerName": "Jane Perera",
+      "ownerEmail": "jane.perera@example.com",
+      "createdAt": "2026-03-10",
+      "labels": { "team": "hr", "region": "eu" }
+    }
+  ]
+}
+```
+
+</TabItem>
+</Tabs>
+
+A file can be up to 5 MB and list up to 5,000 agents. Column names are matched without regard to case, spaces, hyphens, or underscores. Other columns are ignored.
+
+### Upload the File
+
+1. On the **Sources** tab, open the **Inventory** tab.
+2. Select the **JSON**, **CSV**, or **Excel** tab for your file type.
+3. Drop your file on the upload area, or click the area to select the file.
+4. Click **Upload**.
+
+![Inventory tab with the CSV format selected, the upload area, and the column reference](../img/shadow-agent-discovery/inventory-form.png)
+
+The first upload creates an inventory source named **Your inventory**. Each later upload replaces its agents: agents that are not in the new file are marked as no longer found.
+
+To upload another file, click **Upload another file**, or open the **Inventory** tab again later.
+
+### Check the Upload Result
+
+After the upload, the page shows how many agents were saved, any rows that were left out or saved with a warning, and any columns that were ignored. Click **Show details** to see the problem in each row.
+
+- A row without an `id` or a `name`, or with an `id` that is used twice or is over 256 characters, is left out.
+- A value that cannot be read, such as a `createdAt` that is not a date, is left out, and the rest of the row is saved.
+
+![Inventory tab with the result of an upload: three agents saved, one row left out, and one row saved with a warning](../img/shadow-agent-discovery/inventory-upload-result.png)
+
+Click **View agents** to see the agents in the Agent Registry, or **View scan** to open the upload's scan.
+
+</TabItem>
+</Tabs>
+
+## Step 3: Review Scans
+
+Open the **Scans** tab to see every scan, with when it started, its status, the connectors it scanned, and the number of agents it found. Click **View scan** on a scan's row to open it.
+
+![Scans tab listing scans with their status, the connectors scanned, and the agents found](../img/shadow-agent-discovery/scans.png)
+
+A scan has one of these statuses:
+
+| Status | Meaning |
+|---|---|
+| **Queued** | The scan is waiting to start. |
+| **Running** | The scan is listing agents. |
+| **Succeeded** | Every connector was scanned. |
+| **Partly failed** | Some connectors or calls failed. The agents from the others are saved. For a GitHub scan, some repositories failed, or the command could not list every repository. |
+| **Failed** | Every connector failed. A GitHub scan also fails when it ends without results. |
+| **Cancelled** | You canceled the scan. The agents found before it stopped are kept. |
+| **Waiting for results** | A GitHub scan is waiting for its results. |
+
+The scan page shows the **Progress** of each connector. While a scan runs, it shows how many connectors are done, and each connector shows its last step. The agents a connector finds appear as soon as it finishes.
+
+![Scan page while a scan of two connectors is running, with the last step of each](../img/shadow-agent-discovery/scan-in-progress.png)
+
+Click **Show *N* steps** on a connector to see each API call, the number of items it read, and its outcome. For a GitHub scan, click **Show *N* scanned repositories** to see each repository.
+
+![Finished scan with the steps of the Amazon Bedrock connector expanded, and the agents the scan found](../img/shadow-agent-discovery/scan-details.png)
+
+Below the progress, the scan page lists the agents the scan found, including any that later scans no longer find. Search them by name, platform ID, or scope, or filter them by **Unmanaged** or **Managed** and by source. Click an agent to open its page in the [Agent Registry](./agent-registry.mdx#step-4-view-an-unmanaged-agent).
+
+## Step 4: Manage Sources and Scans
+
+### Edit a Source
+
+To edit a source, click the **Edit** icon on its row on the **Sources** tab. You cannot change a source's platform. Before you save an AI platform source, you can click **Test connection** to test your changes.
+
+A stored secret is never shown. Its field shows **Stored**, so leave it empty to keep the secret, or enter a new value to replace it. An optional stored secret, such as a session token, can also be removed.
+
+If you change the host, scheme, or port of any endpoint, Agent Manager discards the stored credential. Enter it again before you save: the field then shows **The endpoint host changed**. A change only to the path of an endpoint keeps the credential.
+
+### Cancel and Delete
+
+- **Delete a source**: on the **Sources** tab, open the **AI platforms** or **Source code** tab, click the **Delete** icon on the source's row, then click **Delete**. Agent Manager deletes the stored credential and every agent the source found, and its scans that are waiting for results end without results. Agents you already manage stay in their projects, but their discovery records are deleted. Nothing changes on the platform or in the repositories. The inventory source has no delete action: upload a new file to replace its agents.
+- **Cancel a scan**: click **Cancel scan** on the **Sources** tab or on the scan's page, or click the **Cancel scan** icon on the scan's row on the **Scans** tab. Agents already found are kept, and connectors that had not finished are not scanned. If you cancel a scan that is waiting for results, its results can no longer be uploaded.
+- **Delete a scan**: on the **Scans** tab, click the **Delete scan** icon on a finished scan's row, or click **Delete scan** on its page. To delete every finished scan, click **Clear scans**. Deleting a scan removes its call results and its list of agents. The agents and their evidence are kept.
+- **Delete an unmanaged agent**: see [Delete Unmanaged Agents](./agent-registry.mdx#delete-unmanaged-agents) in the Agent Registry.
+
+## Next Steps
+
+- [Agent Registry](./agent-registry.mdx): review the unmanaged agents and manage them as externally-hosted agents.
+- [Authorization](../reference/authorization.mdx): see the scopes that control access to Shadow Agent Discovery.

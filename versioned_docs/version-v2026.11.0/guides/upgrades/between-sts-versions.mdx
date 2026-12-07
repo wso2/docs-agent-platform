@@ -154,6 +154,7 @@ spec:
         - {name: PGDATABASE, value: "$(jq -r .database <<<"$DB")"}
         - {name: PGUSER, value: "$(jq -r .username <<<"$DB")"}
         - {name: PGSSLMODE, value: "$(jq -r '.sslMode // "require"' <<<"$DB")"}
+        - {name: PGSSLROOTCERT, value: "$(jq -r '.sslRootCert // ""' <<<"$DB")"}
         - name: PGPASSWORD
           valueFrom:
             secretKeyRef:
@@ -163,7 +164,9 @@ YAML
 kubectl wait -n "$AMP_NS" --for=condition=Ready pod/amp-db-client --timeout=120s
 ```
 
-The commands need `jq`. Keep the pod until the end of Step 5, which uses it again. It stops by itself after four hours. If it is gone, create it again with this block only.
+The commands need `jq`. The pod uses the same `sslMode` and `sslRootCert` as the `amp` release. If `sslRootCert` points to a private CA file that you mount through the chart's `volumes` and `volumeMounts` values, add the same volume and mount to this pod spec, at the same path, before you apply it. Otherwise `pg_dump` fails with `certificate verify failed`.
+
+Keep the pod until the end of Step 5, which uses it again. It stops by itself after four hours. If it is gone, create it again with this block only.
 
 Then dump the database and record its latest migration. Run this block once, before the upgrade. Running it again after Step 5 overwrites the backup with migrated data:
 
@@ -182,16 +185,17 @@ Back up each gateway's controller data and its encryption key Secret. The loop c
 ```bash
 for GW_NS in $(kubectl --context "$GATEWAY_CONTEXT" get apigateways -A \
     -o jsonpath='{range .items[*]}{.metadata.namespace}{"\n"}{end}' | sort -u); do
-  GWC=$(kubectl --context "$GATEWAY_CONTEXT" get deploy -n "$GW_NS" -o name | grep gateway-controller)
-  kubectl --context "$GATEWAY_CONTEXT" exec -n "$GW_NS" "$GWC" -- tar cf - -C /app data \
-    > "upgrade-backup/gw-data-$GW_NS.tar"
+  for GWC in $(kubectl --context "$GATEWAY_CONTEXT" get deploy -n "$GW_NS" -o name | grep gateway-controller); do
+    kubectl --context "$GATEWAY_CONTEXT" exec -n "$GW_NS" "$GWC" -- tar cf - -C /app data \
+      > "upgrade-backup/gw-data-$GW_NS-${GWC##*/}.tar"
+  done
   kubectl --context "$GATEWAY_CONTEXT" get secret gateway-encryption-keys -n "$GW_NS" -o yaml \
     > "upgrade-backup/gw-encryption-keys-$GW_NS.yaml"
 done
 ls -l upgrade-backup/gw-*
 ```
 
-Each `gw-data-*.tar` file must be larger than zero bytes. Also back up the platform Thunder database with its own tooling, because Step 4 upgrades the platform Thunder extension.
+There is one `gw-data-<namespace>-<controller>.tar` file for each gateway controller, so a namespace with two gateways has two files. Each must be larger than zero bytes. Also back up the platform Thunder database with its own tooling, because Step 4 upgrades the platform Thunder extension.
 
 Record a baseline: invoke representative agents with their existing API keys, and note existing traces and monitor results.
 
@@ -288,11 +292,11 @@ export GW_VERSION="<chartVersion>"
 export GW_IMAGE_VERSION="<imageVersion>"
 ```
 
-Upgrading the operator does not redeploy existing gateways. Redeploy each one by changing its spec, one gateway at a time, and invoke an agent through it before you start the next. The annotation value names both the chart and the image version, so the spec changes even when an update moves only one of them:
+Upgrading the operator does not redeploy existing gateways. Redeploy each one by changing its spec, one gateway at a time, and invoke an agent through it before you start the next. The annotation value names the operator, chart, and image versions, so the spec changes even when an update moves only one of them:
 
 ```bash
 kubectl --context "$GATEWAY_CONTEXT" patch apigateway "<gateway-name>" -n "<gateway-namespace>" --type=merge -p \
-  "{\"spec\":{\"infrastructure\":{\"annotations\":{\"upgrade.amp.wso2.com/gateway-version\":\"$GW_VERSION-$GW_IMAGE_VERSION\"}}}}"
+  "{\"spec\":{\"infrastructure\":{\"annotations\":{\"upgrade.amp.wso2.com/gateway-version\":\"$GW_OPERATOR_VERSION-$GW_VERSION-$GW_IMAGE_VERSION\"}}}}"
 kubectl --context "$GATEWAY_CONTEXT" wait apigateway "<gateway-name>" -n "<gateway-namespace>" \
   --for=condition=Programmed --timeout=10m
 kubectl --context "$GATEWAY_CONTEXT" get deploy -n "<gateway-namespace>" -o name \

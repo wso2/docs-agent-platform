@@ -35,9 +35,9 @@ The Agent Manager Admin role has every scope these pages need: `amp:agent:read` 
 
    Without the `amp:agent-registry:read` scope, the left navigation has no **Agent Registry** item. Opening the registry's address shows **You don't have access to the agent registry**.
 
-The **Agent Registry** page opens on the **Managed** view. Each view shows its agent count, for example **Managed (5)** and **Unmanaged (32)**.
+The **Agent Registry** page opens on the **Managed** view. Each view shows its agent count, for example **Managed (7)** and **Unmanaged (30)**.
 
-![Agent Registry page showing the Managed view with five agents in a table](../img/agent-registry/managed-agents.png)
+![Agent Registry page showing the Managed view with seven agents in a table: two platform-hosted agents with when they were last deployed, and five externally-hosted agents showing N/A](../img/agent-registry/managed-agents.png)
 
 The **Managed** table has these columns:
 
@@ -50,7 +50,7 @@ The **Managed** table has these columns:
 
 Click a row to open the agent's page.
 
-To see the agents as cards instead of a table, click the **Tile view** icon next to **Filters**. To switch back, click the **Table view** icon.
+To see the agents as cards instead of a table, click the **Tile view** icon next to **Filters**. To switch back, click the **Table view** icon. In the tile view too, an externally-hosted agent's **Last deployed** shows **N/A**.
 
 ![Agent Registry Managed view shown as tiles](../img/agent-registry/tile-view.png)
 
@@ -92,9 +92,9 @@ The **Unmanaged** view has a **Discovery** section with two filters:
 - **Source**: the platform that found the agent, such as Amazon Bedrock or Bring your own inventory.
 - **Connector**: the Shadow Agent Discovery connector that found the agent.
 
-Applied filters appear as chips above the list, with a count such as **Showing 9 of 32 agents**. Click the **×** on a chip to remove one filter, or click **Clear all** to remove the search and every filter. To clear the filters in the panel, click **Reset**, then **Filter**. Switching between the **Managed** and **Unmanaged** views clears the filters of the view you leave.
+Applied filters appear as chips above the list, with a count such as **Showing 9 of 30 agents**. Click the **×** on a chip to remove one filter, or click **Clear all** to remove the search and every filter. To clear the filters in the panel, click **Reset**, then **Filter**. Switching between the **Managed** and **Unmanaged** views clears the filters of the view you leave.
 
-![Unmanaged view filtered by the Amazon Bedrock source, showing 9 of 32 agents](../img/agent-registry/unmanaged-filtered.png)
+![Unmanaged view filtered by the Amazon Bedrock source, showing 9 of 30 agents](../img/agent-registry/unmanaged-filtered.png)
 
 The search, view, and filters are kept in the page URL, so you can share a link to a filtered list.
 
@@ -102,7 +102,7 @@ The search, view, and filters are kept in the page URL, so you can share a link 
 
 Click a managed agent to open its registry page. The page is read-only. To change the agent, click **Open in project**, which opens the agent in its project.
 
-![Registry page of a managed agent with the environment list, Open in project, the About and Governance cards, and the Status, Details, and Tags panel](../img/agent-registry/managed-agent.png)
+![Registry page of a deployed platform-hosted agent with the environment list, Open in project, the About and Governance cards, and the Status, Details, and Tags panel](../img/agent-registry/managed-agent.png)
 
 Select an environment in the environment list at the top of the page. The **Governance** card and the **Status** panel show that environment.
 
@@ -124,7 +124,7 @@ A warning icon marks governance gaps, such as an LLM configuration with no guard
 1. Click **Unmanaged** at the top of the Agent Registry page.
 2. Click an agent to open its page.
 
-![Unmanaged view with 32 agents in a table, with their source, connector, and when they were last scanned](../img/agent-registry/unmanaged-agents.png)
+![Unmanaged view with 30 agents in a table, with their source, connector, and when they were last scanned](../img/agent-registry/unmanaged-agents.png)
 
 The **Unmanaged** table shows each agent's name and scope, its **Source** (the platform it was found on), the **Connector** that found it, and when it was **Last scanned**. The most recently scanned agents come first. Each row also has a checkbox and a **Delete agent** icon, described in [Delete Unmanaged Agents](#delete-unmanaged-agents).
 

@@ -1,0 +1,17 @@
+import InstallCommandBuilder from '@site/src/components/InstallCommandBuilder';
+
+{/* Shared partial: the one-command k3d install command builder.
+     Imported by on-k3d.mdx and install-with-a-wso2-subscription.mdx.
+     When an update is published, add it to the top of `versions` and move "(latest)" to it. */}
+
+<InstallCommandBuilder
+  base="curl -fsSL https://github.com/wso2/agent-manager/releases/download/amp/v2026.11.0/k3d-install-subscription.sh | bash -s --"
+  projects={[
+    {value: 'wso2-agent-manager', label: 'wso2-agent-manager (subscription)'},
+    {value: 'wso2-agent-manager-evaluations', label: 'wso2-agent-manager-evaluations (evaluation)'},
+  ]}
+  versions={[
+    {value: '2026.11.0-u1', label: '2026.11.0-u1 (latest)'},
+    {value: '2026.11.0', label: '2026.11.0'},
+  ]}
+/>

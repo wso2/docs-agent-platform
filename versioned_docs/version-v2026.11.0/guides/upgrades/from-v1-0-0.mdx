@@ -4,6 +4,24 @@ sidebar_label: From v1.0.0
 description: Migrate an existing Helm installation, including Agent Manager database and API Platform gateway changes.
 ---
 
+import InstallCommandBuilder from '@site/src/components/InstallCommandBuilder';
+import {stsProjects, stsVersions} from '../_partials/_k3d-install-command.mdx';
+
+export const releaseVariables = `
+export PROJECT="{project}"
+export VERSION="{version}"
+export REG="oci://registry.wso2.com/$PROJECT/sts/helm-charts"
+export GW_REGISTRY="registry.wso2.com/$PROJECT/sts"
+GW_REGISTRY_ARGS=(
+  --set-string gateway.helm.chartName="oci://$GW_REGISTRY/helm-charts/gateway"
+  --set-string gateway.helm.registryCredentialsSecret.name=wso2-gateway-registry-credentials
+  --set-string "gateway.values.imagePullSecrets[0]=wso2-gateway-registry-credentials"
+  --set-string gateway.values.gateway.controller.image.repository="$GW_REGISTRY/gateway-controller"
+  --set-string gateway.values.gateway.gatewayRuntime.image.repository="$GW_REGISTRY/gateway-runtime"
+)
+AMP_IMAGE_ARGS=(--set-string global.ampImageRegistry="registry.wso2.com/$PROJECT/sts")
+`;
+
 This guide upgrades an existing WSO2 Agent Manager v1.0.0 Helm installation to the short-term support (STS) release 2026.11.0, or to one of its updates. The commands use the quick-start release names and namespaces. Substitute the names from your installation, and repeat the gateway steps for every gateway in every organization and environment, including the `<org>-<env>-egress` gateway of an environment with a separate egress gateway.
 
 Release 2026.11.0 is available only from `registry.wso2.com`, so every chart and image in this guide comes from the registry, with your registry credentials, except the Gateway Operator chart, which still comes from `ghcr.io`.
@@ -22,7 +40,7 @@ Release 2026.11.0 is available only from `registry.wso2.com`, so every chart and
 | Gateway 2026.10.0 changes three defaults | Gateways present a default client certificate to backends, return `x-request-id`, and serve `/.well-known/jwks` on every host. | To opt out, set `present_default_identity`, `return_request_id_in_response`, or `jwks_endpoint_enabled` to `false`. |
 | Charts and images move from `ghcr.io` to `registry.wso2.com` | Charts, Agent Manager images, and the gateway chart and images need registry credentials and pull Secrets. | Complete Step 1, including the pull Secrets and `AMP_IMAGE_ARGS`. |
 | New LLM proxies take their API key header from the LLM Service Provider | New proxies expect the provider's header, such as `X-API-Key`. Existing proxies keep `API-Key`. Agents that send `API-Key` to a new proxy get `401`. | Send the header shown in the agent's LLM configuration in the Console. |
-| The Agent Manager database moves from migration 0043 to 0050 | Migrations 0044 to 0050 run in one transaction. v1.0.0 refuses to start against a database that contains them. | Back up PostgreSQL first. A chart rollback alone cannot restore v1.0.0. |
+| The Agent Manager database moves from migration 0043 to 0050, or to a later migration for an update | The new migrations run in one transaction. v1.0.0 refuses to start against a database that contains them. | Back up PostgreSQL first. A chart rollback alone cannot restore v1.0.0. |
 | The gateway catch-all route request timeout moves from 30 seconds to unlimited | Long-running and streaming requests are no longer cut off at 30 seconds. The gateway's 5-minute idle timeout still applies. | Review any client behavior that relied on the 30-second limit. |
 | The platform Thunder bootstrap runs only at install time | The target adds a refresh-token lifetime and login-screen branding to the Console, CLI, and MCP clients, and renames the Agent Manager MCP resource server to `amp-agent-manager-mcp-resource-srv`. An upgrade does not apply these. | Existing clients and resource servers keep their v1.0.0 settings and names. |
 
@@ -37,24 +55,18 @@ Release 2026.11.0 is available only from `registry.wso2.com`, so every chart and
 
 ## Step 1: Set variables and record the installation
 
-Set the release variables. The rest of the guide uses only these variables and the gateway variables that you set after you sign in.
+Set the release variables. Pick your project and version to build them:
 
-```bash
-export PROJECT="<project>"
-export VERSION="2026.11.0"
-export REG="oci://registry.wso2.com/$PROJECT/sts/helm-charts"
-export GW_REGISTRY="registry.wso2.com/$PROJECT/sts"
-GW_REGISTRY_ARGS=(
-  --set-string gateway.helm.chartName="oci://$GW_REGISTRY/helm-charts/gateway"
-  --set-string gateway.helm.registryCredentialsSecret.name=wso2-gateway-registry-credentials
-  --set-string "gateway.values.imagePullSecrets[0]=wso2-gateway-registry-credentials"
-  --set-string gateway.values.gateway.controller.image.repository="$GW_REGISTRY/gateway-controller"
-  --set-string gateway.values.gateway.gatewayRuntime.image.repository="$GW_REGISTRY/gateway-runtime"
-)
-AMP_IMAGE_ARGS=(--set-string global.ampImageRegistry="registry.wso2.com/$PROJECT/sts")
-```
+- **Project**: `wso2-agent-manager` for a subscription, or `wso2-agent-manager-evaluations` for an evaluation.
+- **Version**: the newest update is selected. Pick the release, `2026.11.0`, or an earlier update only if WSO2 asked you to install it. See [List the Published Versions](../install-with-a-wso2-subscription.mdx#list-the-published-versions).
 
-Replace `<project>` with `wso2-agent-manager` for a subscription, or `wso2-agent-manager-evaluations` for an evaluation. To install an update instead of the release, set `VERSION` to it, for example `2026.11.0-u2`. See [List the Published Versions](../install-with-a-wso2-subscription.mdx#list-the-published-versions). `GW_REGISTRY` is where the gateway chart and images come from. Both projects hold the gateway, so it uses `<project>` too. If `<project>` does not hold the gateway, for example a project with only a pre-release build of Agent Manager, set `GW_REGISTRY` to a project that does in the block before you run it, because `GW_REGISTRY_ARGS` is built from it. The gateway uses the same credentials.
+<InstallCommandBuilder
+  template={releaseVariables}
+  projects={stsProjects}
+  versions={stsVersions}
+/>
+
+The rest of the guide uses only these variables and the gateway variables that you set after you sign in. `GW_REGISTRY` is where the gateway chart and images come from. Both projects hold the gateway, so it uses your project too. If your project does not hold the gateway, for example a project with only a pre-release build of Agent Manager, set `GW_REGISTRY` to a project that does in the block before you run it, because `GW_REGISTRY_ARGS` is built from it. The gateway uses the same credentials.
 
 Then set the shared variables and record the installation:
 
@@ -202,7 +214,7 @@ helm upgrade amp "$REG/wso2-agent-manager" \
   --timeout 15m --wait
 ```
 
-The `amp-db-migration` post-upgrade hook applies migrations 0044 to 0050. Kubernetes deletes the job 300 seconds after it finishes, so read its logs right away:
+The `amp-db-migration` post-upgrade hook applies migrations 0044 to 0050, and an update's later migrations. Kubernetes deletes the job 300 seconds after it finishes, so read its logs right away:
 
 ```bash
 kubectl logs -n "$AMP_NS" job/amp-db-migration
@@ -211,7 +223,7 @@ kubectl exec -n "$AMP_NS" amp-postgresql-0 -- env PGPASSWORD="$PGPW" \
   "select max(id) from migration_history"
 ```
 
-The query returns `0050`. If the job fails, the transaction leaves the database at `0043`. Fix the cause, usually database connectivity or credentials, and rerun the same `helm upgrade amp` command.
+The query returns `0050` for 2026.11.0. For an update it returns a later migration, the `latest` value in the job log. If the job fails, the transaction leaves the database at `0043`. Fix the cause, usually database connectivity or credentials, and rerun the same `helm upgrade amp` command.
 
 ## Step 5: Upgrade the observability and evaluation extensions
 
@@ -427,7 +439,7 @@ The images are `$GW_REGISTRY/gateway-controller:$GW_IMAGE_VERSION` and `$GW_REGI
 | Check | Command or action | Expected result |
 | --- | --- | --- |
 | Agent Manager images | `kubectl get pods -n "$AMP_NS" -o jsonpath='{..image}' \| tr ' ' '\n' \| sort -u` | The `amp-*` images use the target version. |
-| Migration history | `select max(id) from migration_history` | `0050` |
+| Migration history | `select max(id) from migration_history` | `0050` for 2026.11.0, or the `latest` value from the Step 4 job log for an update. |
 | OpenChoreo planes | `helm list -A` | All four planes use chart 1.2.8. |
 | OpenChoreo authorization | List projects in the Console. | Existing projects appear. An empty list with no errors means the `client_id` patch is missing. |
 | Gateways | `kubectl get apigateways -A` | Each gateway is `Programmed=True` at its current generation. |

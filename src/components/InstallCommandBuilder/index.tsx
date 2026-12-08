@@ -9,7 +9,12 @@ export interface Option {
 
 interface InstallCommandBuilderProps {
   /** Command up to the point where the options are appended. */
-  base: string;
+  base?: string;
+  /**
+   * Commands to show instead of `base` with the options appended. Every
+   * `{project}` and `{version}` in it is replaced with the reader's choice.
+   */
+  template?: string;
   /** Registry projects. The reader must pick one; there is no default. */
   projects: Option[];
   /** Versions, newest first. The first one is selected to start with. */
@@ -29,10 +34,17 @@ interface InstallCommandBuilderProps {
  *   projects={[{value: 'a', label: 'A'}]}
  *   versions={[{value: '1.0.0', label: '1.0.0 (latest)'}]}
  * />
+ *
+ * <InstallCommandBuilder
+ *   template={`export PROJECT="{project}"\nexport VERSION="{version}"`}
+ *   projects={[{value: 'a', label: 'A'}]}
+ *   versions={[{value: '1.0.0', label: '1.0.0 (latest)'}]}
+ * />
  * ```
  */
 export default function InstallCommandBuilder({
-  base,
+  base = '',
+  template,
   projects,
   versions,
 }: InstallCommandBuilderProps) {
@@ -40,7 +52,13 @@ export default function InstallCommandBuilder({
   const [project, setProject] = useState('');
   const [version, setVersion] = useState(versions[0]?.value ?? '');
 
-  const command = `${base} --project ${project || '<project>'} --version ${version}`;
+  const shownProject = project || '<project>';
+  const command = template
+    ? template
+        .replaceAll('{project}', shownProject)
+        .replaceAll('{version}', version)
+        .trim()
+    : `${base} --project ${shownProject} --version ${version}`;
 
   return (
     <div className={styles.builder}>

@@ -6,6 +6,19 @@ description: Upgrade an existing STS installation, such as 2026.11.0 or one of i
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
+import InstallCommandBuilder from '@site/src/components/InstallCommandBuilder';
+import {stsProjects, stsVersions} from '../_partials/_k3d-install-command.mdx';
+
+export const updateVariables = `
+export PROJECT="{project}"
+export VERSION="{version}"
+export REG="oci://registry.wso2.com/$PROJECT/sts/helm-charts"
+export AMP_NS="wso2-amp"
+export DP_NS="openchoreo-data-plane"
+export AMP_CONTEXT="<agent-manager-cluster-context>"
+export GATEWAY_CONTEXT="<gateway-cluster-context>"
+kubectl config use-context "$AMP_CONTEXT"
+`;
 
 This guide upgrades an existing short-term support (STS) installation of WSO2 Agent Manager to a newer version of the same STS release: from the release to an update, such as `2026.11.0` to `2026.11.0-u2`, or from one update to a later one. The same steps apply to every update, and you can skip updates: go straight from the version you run to the newest one.
 
@@ -32,21 +45,19 @@ The commands use the quick-start release names and namespaces. Substitute the na
 
 ## Step 1: Set variables and sign in
 
-```bash
-export PROJECT="<project>"
-export VERSION="<target-version>"
-export REG="oci://registry.wso2.com/$PROJECT/sts/helm-charts"
-export AMP_NS="wso2-amp"
-export DP_NS="openchoreo-data-plane"
-export AMP_CONTEXT="<agent-manager-cluster-context>"
-export GATEWAY_CONTEXT="<gateway-cluster-context>"
-kubectl config use-context "$AMP_CONTEXT"
-```
+Pick your project and the version to upgrade to, to build the variables:
+
+- **Project**: `wso2-agent-manager` for a subscription, or `wso2-agent-manager-evaluations` for an evaluation. Use the project your installation already uses.
+- **Version**: the newest update is selected. Pick an earlier update only if WSO2 asked you to install it. The guide always passes this exact version, because Helm treats an update as a pre-release of the release, so without `--version` it resolves to the release and never to an update.
+
+<InstallCommandBuilder
+  template={updateVariables}
+  projects={stsProjects}
+  versions={stsVersions.filter((v) => v.value !== '2026.11.0')}
+/>
 
 Replace these placeholders:
 
-- `<project>`: `wso2-agent-manager` for a subscription, or `wso2-agent-manager-evaluations` for an evaluation. Use the project your installation already uses.
-- `<target-version>`: the version to upgrade to, such as `2026.11.0-u2`. Always name the exact version. Helm treats an update as a pre-release of the release, so without `--version` it resolves to the release and never to an update.
 - `<agent-manager-cluster-context>`: the Kubernetes context of the cluster that runs Agent Manager, its database, and platform Thunder. The commands without an explicit context run against it.
 - `<gateway-cluster-context>`: the Kubernetes context of the cluster that runs the Gateway Operator and your gateways. On a single-cluster installation, this is the output of `kubectl config current-context`.
 

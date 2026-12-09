@@ -314,7 +314,8 @@ Install OpenBao with persistent storage, sealed at rest:
 helm upgrade --install --server-side=false openbao oci://ghcr.io/openbao/charts/openbao \
   --namespace openbao \
   --create-namespace \
-  --version 0.25.6 \
+  --version 0.29.6 \
+  --set server.image.tag=2.6.6 \
   --set server.dataStorage.size=10Gi \
   --timeout 180s
 
@@ -332,7 +333,8 @@ done
 helm upgrade --install openbao oci://ghcr.io/openbao/charts/openbao \
   --namespace openbao \
   --create-namespace \
-  --version 0.25.6 \
+  --version 0.29.6 \
+  --set server.image.tag=2.6.6 \
   --set server.dataStorage.size=10Gi \
   --timeout 180s
 
@@ -424,7 +426,7 @@ Full GKE guidance is coming soon.
 Use Azure Key Vault with Microsoft Entra Workload ID:
 
 :::warning Use OpenBao 2.6
-The `0.25.6` chart installs OpenBao 2.5.1, whose Azure Key Vault seal cannot use Workload ID. The webhook sets `AZURE_CLIENT_ID` on the pod, and 2.5.x then always authenticates through the node's managed identity endpoint, failing with `ManagedIdentityCredential authentication failed ... Identity not found`. Granting the kubelet identity access to the key works around this, but lets any pod on those nodes use the unseal key. OpenBao 2.6 adds the `auth_method` seal parameter used below, so override the image tag. Do not use 2.7 or later with this guide: it removes the built-in Azure Key Vault seal and the `file` storage backend.
+OpenBao 2.5's Azure Key Vault seal cannot use Workload ID. The webhook sets `AZURE_CLIENT_ID` on the pod, and 2.5.x then always authenticates through the node's managed identity endpoint, failing with `ManagedIdentityCredential authentication failed ... Identity not found`. Granting the kubelet identity access to the key works around this, but lets any pod on those nodes use the unseal key. OpenBao 2.6 adds the `auth_method` seal parameter used below, so keep the 2.6 image tag in the values file. Do not use 2.7 or later with this guide: it removes the built-in Azure Key Vault seal and the `file` storage backend.
 :::
 
 1. Enable the OIDC issuer and Workload ID on the cluster, and note the issuer URL:
@@ -578,7 +580,8 @@ The values file runs OpenBao in dev mode, with in-memory storage and a well-know
 helm upgrade --install --server-side=false openbao oci://ghcr.io/openbao/charts/openbao \
   --namespace openbao \
   --create-namespace \
-  --version 0.25.6 \
+  --version 0.29.6 \
+  --set server.image.tag=2.6.6 \
   --values "${AMP_DIST}/deployments/single-cluster/values-openbao.yaml" \
   --timeout 180s
 
@@ -592,7 +595,8 @@ kubectl wait --for=condition=Ready pod -l app.kubernetes.io/name=openbao -n open
 helm upgrade --install openbao oci://ghcr.io/openbao/charts/openbao \
   --namespace openbao \
   --create-namespace \
-  --version 0.25.6 \
+  --version 0.29.6 \
+  --set server.image.tag=2.6.6 \
   --values "${AMP_DIST}/deployments/single-cluster/values-openbao.yaml" \
   --timeout 180s
 

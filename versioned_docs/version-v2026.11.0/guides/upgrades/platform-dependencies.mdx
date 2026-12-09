@@ -1,7 +1,7 @@
 ---
 title: Upgrade platform dependencies
 sidebar_label: Platform dependencies
-description: Upgrade OpenChoreo, the observability modules, platform and environment ThunderID, and Gateway Operator as part of the Agent Manager migration.
+description: Upgrade OpenChoreo, the observability modules, platform and environment ThunderID, Gateway Operator, and OpenBao as part of the Agent Manager migration.
 ---
 
 This page is part of the [v1.0.0 upgrade guide](./from-v1-0-0.mdx). Run it from Step 3 of that guide, in the same shell.
@@ -30,6 +30,7 @@ The WSO2 Agent Manager version is not the version of every dependency. Set each 
 | `wso2-amp-api-platform-gateway-extension` | v1.0.0 | 2026.11.0 | Upgrade once for each gateway. |
 | `kgateway-crds`, `kgateway` | v2.2.1 | v2.3.11 | Upgrade `kgateway-crds` first. This is separate from the WSO2 Gateway Operator. Skip it only if both `kgateway-crds` and `kgateway` already run v2.3.11. |
 | `gateway-operator` | 0.11.0 | 0.11.3 | Chart 0.11.3 runs operator image 0.11.1. |
+| `openbao` | 0.25.6, OpenBao 2.5.1 | 0.29.6, OpenBao 2.6.6 | Delete the pod after the upgrade, and unseal it again. See Step 8. |
 | Operator-managed API Platform gateway | Chart 1.2.2, images 1.2.1 from `ghcr.io` | Chart and images 2026.10.0 from `registry.wso2.com/<project>/sts` | Pinned in the operator values. Existing gateways need an explicit redeploy. |
 
 The OpenChoreo CRDs are identical in 1.2.0 and 1.2.8, so the OpenChoreo upgrade needs no CRD step.
@@ -43,7 +44,6 @@ The target installer keeps these pins from v1.0.0. Verify them and keep their co
 | `cert-manager` | v1.19.2 | Verify certificates and issuers. |
 | `external-secrets` | 1.3.2 | Verify secret synchronization. |
 | Kubernetes Gateway API CRDs | v1.4.1, experimental channel | Not a Helm release. |
-| `openbao` | 0.25.6 | Keep its storage, unseal state, and authentication configuration. |
 | Local `docker-registry` | Not pinned by the installer | Record the installed version and keep its storage. |
 | Agent sandbox module | 0.1.1, upstream v0.4.6 | Inventory it if installed. |
 
@@ -385,6 +385,41 @@ helm upgrade "$ENV_THUNDER_RELEASE" \
 Replace `<environment-cluster-context>` with the context of the environment's cluster. After the upgrade, confirm that the Deployment still mounts `/etc/ssl/amp/ca-bundle.crt` and sets `SSL_CERT_FILE`. If the mount is gone, re-apply it from the saved Deployment.
 
 Keep client Secrets, storage, issuer and public URLs, trusted issuers, and routing unchanged. Do not regenerate client credentials. Check token issuance, existing agent credentials, and MCP authorization before you move to the next instance.
+
+## Step 8: Upgrade OpenBao to 2.6.6
+
+The target installer moves OpenBao from chart 0.25.6, which runs OpenBao 2.5.1, to chart 0.29.6 with the server image pinned to 2.6.6. Stay on the 2.6 line: OpenBao 2.7 removes the built-in Azure Key Vault seal and the `file` storage backend that the installation guide uses.
+
+Upgrade the release and keep your values:
+
+```bash
+helm upgrade openbao oci://ghcr.io/openbao/charts/openbao \
+  --version 0.29.6 -n openbao \
+  --reset-then-reuse-values \
+  --set server.image.tag=2.6.6 \
+  --timeout 180s
+```
+
+The chart's StatefulSet uses the `OnDelete` update strategy, so the running pod keeps OpenBao 2.5.1 until you delete it:
+
+```bash
+kubectl delete pod openbao-0 -n openbao
+kubectl wait --for=jsonpath='{.status.phase}'=Running pod/openbao-0 -n openbao --timeout=180s
+```
+
+What happens next depends on how you installed OpenBao:
+
+- **Production**: the new pod starts sealed. With auto-unseal, your KMS unseals it. Otherwise, run `bao operator unseal` with three unseal keys, as in the [installation guide](../on-your-environment.mdx#step-2-set-up-the-secret-stores). Stored secrets, policies, and Kubernetes auth roles are kept.
+- **Evaluation**: dev mode keeps data in memory, so deleting the pod erases it. The post-start hook seeds the placeholder secrets, policies, and roles again. Add back anything written after installation, such as Git credentials for private repositories.
+
+Confirm the version, and that External Secrets still syncs:
+
+```bash
+kubectl exec -n openbao openbao-0 -- bao version
+kubectl get clustersecretstore,externalsecret -A
+```
+
+The first command prints `OpenBao v2.6.6`.
 
 ## Gateway Operator CRDs
 

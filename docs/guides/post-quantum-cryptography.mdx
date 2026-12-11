@@ -135,8 +135,8 @@ To enable hybrid, edit each Gateway that serves traffic you want to protect:
 
 | Traffic | Gateway | Namespace |
 |---|---|---|
-| Console, API, and AI Gateways outside the cluster that connect to Agent Manager | `gateway-default` | `openchoreo-control-plane` |
-| ThunderID | `amp-thunder-extension-https-gateway` | `openchoreo-control-plane` |
+| Console, API, ThunderID, and AI Gateways outside the cluster that connect to Agent Manager | `gateway-default` | `openchoreo-control-plane` |
+| ThunderID over HTTPS on a k3d install | `amp-thunder-extension-https-gateway` | `openchoreo-control-plane` |
 | Agent endpoints, and LLM, MCP, and trace traffic to the AI Gateway | `gateway-default` | `openchoreo-data-plane` |
 | Trace viewing (observer) | `gateway-default` | `openchoreo-observability-plane` |
 | Everything, on the `install-advanced.sh` VM install | `amp-consolidated-gateway` | `openchoreo-control-plane` |

@@ -1,0 +1,161 @@
+---
+sidebar_position: 15
+description: How WSO2 Agent Manager Cloud protects credentials, API keys, network traffic, and token signatures against future quantum computers.
+---
+
+# Post-Quantum Cryptography
+
+A large quantum computer, once built, could break the public-key cryptography that protects most systems today. This page explains how WSO2 Agent Manager Cloud stands against that threat in four areas: encryption at rest, hashing, key exchange, and signatures. For each area, it describes what WSO2 manages for you, what you control, and what is not supported yet.
+
+## Why It Matters Now
+
+A large, fault-tolerant quantum computer could break RSA, Diffie-Hellman, and elliptic-curve cryptography. These algorithms protect key exchange and signatures in most network traffic today. No such computer exists yet.
+
+The risk starts before the computer exists. An attacker can record encrypted traffic today and decrypt it once the capability arrives. This is called *harvest now, decrypt later*. To read the data, the attacker only has to break the key exchange that set up each Transport Layer Security (TLS) session.
+
+Symmetric encryption and hashing are much less affected. The US National Institute of Standards and Technology (NIST) continues to approve the Advanced Encryption Standard (AES) and SHA-2 hashes in its post-quantum transition plan. Keys and hashes of 256 bits remain adequate. Signatures are a separate concern, because a forged signature is useful only while verifiers still trust the key behind it.
+
+NIST published the first post-quantum standards in August 2024:
+
+- [Federal Information Processing Standard (FIPS) 203](https://doi.org/10.6028/NIST.FIPS.203) defines the Module-Lattice-Based Key-Encapsulation Mechanism (ML-KEM), for key exchange.
+- [FIPS 204](https://doi.org/10.6028/NIST.FIPS.204) defines the Module-Lattice-Based Digital Signature Algorithm (ML-DSA), for signatures.
+- [FIPS 205](https://doi.org/10.6028/NIST.FIPS.205) defines the Stateless Hash-Based Digital Signature Algorithm (SLH-DSA), also for signatures.
+
+[NIST IR 8547](https://doi.org/10.6028/NIST.IR.8547) sets the transition timeline. RSA and elliptic-curve algorithms at the 112-bit security level are deprecated after 2030, and all of them are disallowed after 2035.
+
+In Agent Manager Cloud, the data most worth harvesting is the content of agent traces and the credentials you register. Agent instrumentation captures prompts and responses by default. To turn this off, see [Suppressing prompt and completion content](./amp-instrumentation.mdx#suppressing-prompt-and-completion-content). Registered credentials and API keys stay valuable until they expire or you rotate or revoke them.
+
+## Posture at a Glance
+
+| Area | What WSO2 Manages | What You Control |
+|---|---|---|
+| [Encryption at rest](#encryption-at-rest) | AES-256-GCM encryption of the credentials you register, and the encryption keys. | Rotating the upstream credentials you register. |
+| [Hashing](#hashing) | SHA-256 hashes of the API keys you create in the Console. No Agent Manager password, because you sign in with Google or GitHub. | The expiry and revocation of your API keys. |
+| [Key exchange](#key-exchange) | Hybrid post-quantum key exchange on TLS 1.3 at the Agent Manager Cloud endpoints. Classical for AI Gateway calls to LLM Service Providers and MCP servers. | Clients that offer the hybrid group, `https://` upstream URLs, and the TLS stack of your own agents. |
+| [Signatures](#signatures) | Classical RSA and Elliptic Curve Digital Signature Algorithm (ECDSA) signing keys for tokens and tracing API keys. Post-quantum signatures are not supported yet. | Short credential lifetimes and regular rotation. |
+
+Signatures are the area that Agent Manager Cloud cannot migrate yet.
+
+## Encryption at Rest
+
+On Agent Manager Cloud, WSO2 encrypts the credentials you register with AES-256-GCM before it stores them. These include LLM Service Provider keys and MCP Proxy credentials. Other sensitive values are kept in a secret store that WSO2 operates.
+
+WSO2 manages the encryption keys, so there is nothing for you to configure. AES-256 stays strong against quantum computers, so no new algorithm is needed.
+
+The Console masks stored credentials and never returns them. To rotate an upstream credential, create a new one with the upstream provider, then replace the stored value in the Console:
+
+| Resource | Where to replace the credential |
+|---|---|
+| LLM Service Provider | The **Credentials** field on the [Connection tab](./register-llm-service-provider.mdx#connection-tab). Every agent that uses the provider picks up the change without a redeployment. |
+| MCP Proxy | The **Value** field under **Advanced Configurations** on the [Connection tab](./register-mcp-proxy.mdx#connection-tab). Select an **Environment** first. The change applies to every environment served by the same endpoint, so repeat it once for each endpoint. |
+
+Click **Save** after you enter the new value. After calls succeed with the new value, revoke the old credential with the upstream provider.
+
+## Hashing
+
+Quantum computers weaken hash functions far less than public-key algorithms, and NIST has not asked for hash functions to be replaced.
+
+### API Keys
+
+Agent Manager Cloud generates each API key from 256 bits of random data. This covers keys for LLM Service Providers, agent endpoints, and the LLM and MCP configurations of agents. It shows the key once, then stores its SHA-256 hash and last four characters. For platform-hosted agents, it also keeps a copy of the configuration key in the secret store that WSO2 operates, so that it can inject the key into the agent.
+
+The hash has no salt and is fast to compute. That is safe here: salts and slow hashes defend against guessing, and a random 256-bit key cannot be guessed.
+
+### User Passwords
+
+You sign in to Agent Manager Cloud with your existing Google or GitHub account. You do not set an Agent Manager password, so Agent Manager Cloud stores no password of yours.
+
+## Key Exchange
+
+Key exchange sets up the secret key for each TLS connection, so it is the part that harvest now, decrypt later targets. A classical exchange such as X25519 could be broken later by a quantum computer.
+
+A hybrid exchange, named `X25519MLKEM768`, combines X25519 with ML-KEM-768. The connection stays protected as long as either algorithm holds.
+
+A connection uses hybrid key exchange only when both of these are true:
+
+- The connection uses TLS 1.3.
+- Both ends support `X25519MLKEM768`.
+
+If either condition is not met, the connection falls back to a classical group without an error.
+
+### Connections at a Glance
+
+| Connection | Key exchange |
+|---|---|
+| Your clients to Agent Manager Cloud endpoints. Clients include browsers, `amctl`, externally-hosted agents, OpenTelemetry exporters, and applications that call your agents or the AI Gateway. | Hybrid, offered by WSO2. You get it when your client supports it. See [Agent Manager Cloud Endpoints](#agent-manager-cloud-endpoints). |
+| AI Gateway to LLM Service Providers and MCP servers | Classical. See [AI Gateway Calls](#ai-gateway-calls-to-llm-service-providers-and-mcp-servers). |
+| Connections inside the platform | Managed by WSO2. Not covered on this page. |
+| Calls your agent makes directly to other services, without the AI Gateway | Decided by your agent's own TLS stack. |
+
+### Agent Manager Cloud Endpoints
+
+On Agent Manager Cloud, WSO2 already offers `X25519MLKEM768` on TLS 1.3 at the public endpoints. These are the Console, sign-in, the API, the AI Gateway, agent endpoints, and the trace (OpenTelemetry) endpoint. There is nothing to enable.
+
+Clients that do not offer the hybrid group, or that use TLS 1.2, get a classical group such as `X25519`. To get hybrid, make sure your client offers `X25519MLKEM768`. For example, OpenSSL 3.5 and later and Go 1.24 and later offer it by default. For other clients, check the TLS library they use.
+
+### AI Gateway Calls to LLM Service Providers and MCP Servers
+
+When the AI Gateway calls an LLM Service Provider or an MCP server, it uses a classical key exchange. This is not configurable on Agent Manager Cloud yet.
+
+Use `https://` upstream URLs, such as the **Provider Endpoint** of an LLM Service Provider and the **MCP Proxy Endpoint URL** of an MCP Proxy. An `http://` upstream URL has no TLS at all, so the request travels unencrypted.
+
+## Verify
+
+A handshake succeeds with classical key exchange too, so check which group was negotiated instead of assuming. You need OpenSSL 3.5 or later. The default `openssl` on macOS is LibreSSL, which does not support the hybrid group.
+
+To check the Console, run the following command:
+
+```bash
+openssl s_client -connect console.agent-manager.cloud.wso2.com:443 -tls1_3 -groups X25519MLKEM768:X25519 </dev/null 2>&1 \
+  | grep -E 'Negotiated TLS1.3 group|Peer Temp Key'
+```
+
+To check an agent endpoint, use the host from the agent's **Invoke URL** instead. To check the trace endpoint, use the host of the endpoint shown in the **Setup Agent** panel.
+
+The output shows which key exchange the connection used:
+
+| Output | Meaning |
+|---|---|
+| `Negotiated TLS1.3 group: X25519MLKEM768` | Hybrid post-quantum key exchange |
+| `Peer Temp Key: X25519, 253 bits` | Classical key exchange |
+
+The command shows what the endpoint offers. Whether one of your own clients gets hybrid depends on the TLS library that client uses.
+
+## Signatures
+
+All signatures in Agent Manager Cloud are classical. A large quantum computer could recover a private signing key from its public key. Public keys are published as JSON Web Key Sets (JWKS), such as the **JWKS Endpoint** shown for AgentID. With the private key, an attacker could forge valid tokens until verifiers stop trusting that key.
+
+Unlike encrypted traffic, a signature recorded today reveals nothing later. Forgery needs a quantum computer at the time of the attack, so signatures are less urgent than key exchange.
+
+| What is signed | Signed by | Algorithm | Signing key managed by |
+|---|---|---|---|
+| Your Agent Manager Cloud sign-in tokens | The WSO2 Cloud identity provider | RS256 (RSA with SHA-256) or ES256 (ECDSA with P-256) | WSO2 |
+| AgentID tokens | The identity provider of each environment | RSA | WSO2 |
+| Tracing API keys | Agent Manager Cloud | RS256 | WSO2 |
+| Tokens that callers present to agents secured with JWT authentication | The identity providers you select for the agent under **Identity Providers** | Set by that identity provider | That identity provider. WSO2 manages the key of each environment's identity provider. |
+
+### Limit Credential Lifetimes
+
+WSO2 manages the signing keys, so there is no signature setting for you to change. You can limit how long a leaked or recorded credential stays useful:
+
+- **Choose a short Token Duration.** When you generate a tracing API key in the **Setup Agent** panel, select the shortest **Token Duration** that suits the agent. A tracing API key cannot be revoked and stays valid until it expires.
+- **Set an expiry on agent API keys.** Select an expiry date when you click **Create API Key** under **Credentials**. Click **Revoke** for keys you no longer use.
+- **Rotate AgentID credentials.** Click **Regenerate Secret** on the agent's **Agent ID** page. The previous secret stops working immediately. Tokens already issued with it stay valid until they expire.
+- **Rotate the API keys that agents use for LLM Service Providers and MCP Proxies.** For an MCP Proxy on an externally-hosted agent, regenerate the key in the [API key section](./configure-agent-mcp-proxies.mdx#step-2-manage-the-per-environment-api-key) of the tool configuration. For an [LLM configuration](./configure-agent-llm-configuration.mdx) on an externally-hosted agent, delete the configuration and add it again.
+
+## Current Limitations
+
+- **Signatures are classical.** Tokens and published keys use RSA or ECDSA. ML-DSA is not supported yet.
+- **AI Gateway calls to LLM Service Providers and MCP servers are classical.** This is not configurable on Agent Manager Cloud yet.
+- **Traffic outside Agent Manager Cloud is not covered.** An agent that calls a model or a tool directly, without the AI Gateway, uses its own TLS stack and settings.
+- **Older clients fall back silently.** A client without hybrid support, or on TLS 1.2, uses a classical group such as `X25519` without an error. Use [Verify](#verify) to check.
+
+## Related
+
+- [Secure Agents with JWT Authentication](./secure-agents-with-jwt-authentication.mdx): how the AI Gateway validates tokens for an agent.
+- [Secure Agent Endpoints with API Keys](./secure-agent-endpoints-with-api-keys.mdx): create, expire, and revoke agent API keys.
+- [Retrieve AgentID Credentials for an Externally-Hosted Agent](./retrieve-agentid-for-externally-hosted-agents.mdx#rotating-the-credential): rotate an AgentID secret.
+- [Register an LLM Service Provider](./register-llm-service-provider.mdx): store and update upstream LLM credentials.
+- [Register an MCP Proxy](./register-mcp-proxy.mdx): store and update upstream MCP server credentials.
+- [WSO2 Agent Manager Instrumentation Package](./amp-instrumentation.mdx): trace export and content capture.
+- [Gateway](../concepts/gateway.mdx): how traffic reaches LLM Service Providers and MCP Proxies through the AI Gateway.

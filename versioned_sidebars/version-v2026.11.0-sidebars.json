@@ -47,6 +47,7 @@
             "guides/on-k3d",
             "guides/on-your-environment",
             "guides/production-recommendations",
+            "guides/post-quantum-cryptography",
             "guides/cli-installation"
           ]
         },

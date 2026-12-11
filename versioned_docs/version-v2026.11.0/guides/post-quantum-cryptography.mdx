@@ -1,0 +1,226 @@
+---
+sidebar_position: 35
+description: How WSO2 Agent Manager protects secrets, API keys, key exchange, and token signatures against future quantum computers, and what you must enable.
+---
+
+# Post-Quantum Cryptography
+
+A large quantum computer, once built, could break the public-key cryptography that protects most systems today. This page explains how WSO2 Agent Manager stands against that threat in four areas: encryption at rest, hashing, key exchange, and signatures.
+
+For each area, the page describes what Agent Manager does by default, what you can change, and what is not supported yet.
+
+## Why It Matters Now
+
+A large, fault-tolerant quantum computer could break RSA, Diffie-Hellman, and elliptic-curve cryptography. These algorithms protect key exchange and signatures in most network traffic today. No such computer exists yet.
+
+The risk starts before the computer exists. An attacker can record encrypted traffic today and decrypt it once the capability arrives. This is called *harvest now, decrypt later*. To read the data, the attacker only has to break the key exchange that set up each Transport Layer Security (TLS) session.
+
+Symmetric encryption and hashing are much less affected. The US National Institute of Standards and Technology (NIST) continues to approve the Advanced Encryption Standard (AES) and SHA-2 hashes in its post-quantum transition plan, so keys and hashes of 256 bits remain adequate. Signatures are a separate concern, because a forged signature is useful only while verifiers still trust the key behind it.
+
+NIST published the first post-quantum standards in August 2024:
+
+- [Federal Information Processing Standard (FIPS) 203](https://doi.org/10.6028/NIST.FIPS.203) defines the Module-Lattice-Based Key-Encapsulation Mechanism (ML-KEM), for key exchange.
+- [FIPS 204](https://doi.org/10.6028/NIST.FIPS.204) defines the Module-Lattice-Based Digital Signature Algorithm (ML-DSA), for signatures.
+- [FIPS 205](https://doi.org/10.6028/NIST.FIPS.205) defines the Stateless Hash-Based Digital Signature Algorithm (SLH-DSA), also for signatures.
+
+[NIST IR 8547](https://doi.org/10.6028/NIST.IR.8547) sets the transition timeline. RSA and elliptic-curve algorithms at the 112-bit security level are deprecated after 2030, and all of them are disallowed after 2035.
+
+In Agent Manager, the data most worth harvesting is the content of agent traces and the credentials you register. Agent instrumentation captures prompts and responses by default, and a default installation keeps traces for 30 days. API keys for LLM Service Providers and agents stay valuable until they expire or you rotate them.
+
+## Posture at a Glance
+
+| Area | Where Agent Manager stands |
+|---|---|
+| [Encryption at rest](#encryption-at-rest) | AES-256-GCM for stored secrets. One exception: upstream credentials deployed to the AI Gateway are stored unencrypted in the gateway database. |
+| [Hashing](#hashing) | SHA-256 for API keys that the AI Gateway checks. Password-Based Key Derivation Function 2 (PBKDF2) with hash-based message authentication code (HMAC) SHA-256 for ThunderID passwords and client secrets. |
+| [Key exchange](#key-exchange) | Hybrid post-quantum on TLS connections that Agent Manager services terminate or open themselves. Classical at the ingress until you enable hybrid. Classical for AI Gateway calls to LLM Service Providers and MCP servers. |
+| [Signatures](#signatures) | Classical only: RSA signatures for tokens and HMAC-SHA-256 for webhooks. Post-quantum signatures are not supported yet. |
+
+Encryption at rest and hashing need no new algorithms. Key exchange is where harvest now, decrypt later applies, and it is where you have settings to change. Signatures are the area that Agent Manager cannot migrate yet.
+
+## Encryption at Rest
+
+Agent Manager encrypts the secrets it stores with AES-256-GCM. Because AES keeps its strength against quantum computers, no new algorithm is needed. Your part is to protect the encryption keys and the storage.
+
+| Secret | Stored in | Protected by |
+|---|---|---|
+| Sensitive agent environment variables, agent credentials, the API keys agents present to the AI Gateway, tracing API keys, and Git credentials | The secret store (OpenBao by default) | OpenBao, with AES-256-GCM |
+| Secrets such as LLM Service Provider keys, MCP Proxy and Agent2Agent (A2A) agent credentials, event destination secrets, and agent discovery platform credentials | PostgreSQL | AES-256-GCM with the Agent Manager encryption key |
+| Upstream credentials that Agent Manager deploys to the AI Gateway | The AI Gateway database (SQLite by default), inside the deployed configuration | Not encrypted by the application |
+
+The AI Gateway can encrypt credentials that it stores as gateway Secret resources, using the `gateway-encryption-keys` Secret. Agent Manager does not use that feature. When it deploys an LLM Service Provider, an MCP Proxy, or an A2A agent, it writes the upstream credential into the deployed configuration, which the gateway stores without encryption. Protect the gateway database with storage-level encryption.
+
+Agent Manager does not encrypt PostgreSQL, the gateway database, OpenSearch, or Kubernetes Secrets as a whole. Use storage-level encryption for these volumes, and enable etcd encryption for Kubernetes Secrets.
+
+### The Agent Manager Encryption Key
+
+The Agent Manager encryption key is a 256-bit AES key in the `encryption-key` entry of the `amp-api` Secret. The chart generates it on the first install and reuses it on each upgrade.
+
+Two properties of this key matter in production:
+
+- **It cannot be rotated.** Stored values do not record which key encrypted them, so a new key makes every stored value unreadable.
+- **Some tools regenerate it.** `helm template` and Argo CD render the chart without reading the existing Secret, so they generate a new key on every render. If you deploy this way, supply your own key with `agentManagerService.config.encryptionKey.existingSecret`.
+
+### OpenBao
+
+OpenBao encrypts its data with a 256-bit AES-GCM key. That key is protected by a root key, which is protected in turn by the unseal key. See the OpenBao [seal concepts](https://openbao.org/docs/concepts/seal/).
+
+:::warning OpenBao development mode
+The [k3d installation](./on-k3d.mdx), including the one-command installer, runs OpenBao in development mode. Development mode keeps data in memory, unseals itself, and uses a well-known root token. Do not use it for production secrets. Use the **Production** option in [Step 2: Set Up the Secret Stores](./on-your-environment.mdx#step-2-set-up-the-secret-stores) instead.
+:::
+
+### What You Need to Do
+
+- Store the OpenBao unseal keys and root token in your secret manager. Prefer auto-unseal with a cloud key management service, so that restarts do not need manual steps.
+- Back up the Agent Manager `encryption-key` Secret. Without the key that encrypted a value, you cannot decrypt it. Also back up the `gateway-encryption-keys` Secret in each gateway namespace, because the AI Gateway requires it. See the [production checklist](./production-recommendations.mdx#checklist).
+- Encrypt the volumes of PostgreSQL, the gateway database, and OpenSearch.
+
+## Hashing
+
+Quantum computers weaken hash functions far less than public-key algorithms, and NIST has not asked for hash functions to be replaced. Agent Manager hashes API keys and passwords differently, because they differ in how easy they are to guess.
+
+### API Keys
+
+When you create an API key for an LLM Service Provider, an MCP Proxy, or an agent, Agent Manager generates it from 256 bits of random data. It shows the key once, then stores only its SHA-256 hash and last four characters. The AI Gateway receives the same hash and compares it with the hash of each key it is given.
+
+The hash has no salt and is fast to compute. That is safe here: salts and slow hashes defend against guessing, and a random 256-bit key cannot be guessed.
+
+Keys that the platform creates for agents, such as the key an agent presents to the AI Gateway, are hashed for the gateway too. Agent Manager also keeps a readable copy of these keys, encrypted as described in [Encryption at Rest](#encryption-at-rest).
+
+### User Passwords and Client Secrets
+
+Passwords are short and predictable, so their hash must be slow and salted. ThunderID, the identity provider that Agent Manager installs, hashes user passwords and OAuth client secrets with PBKDF2 using HMAC-SHA-256. Each credential gets its own random salt, and the default cost is 600,000 iterations.
+
+This matches the Open Worldwide Application Security Project (OWASP) [Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html), which accepts PBKDF2 with HMAC-SHA-256 at 600,000 iterations. ThunderID also supports Argon2id, set by `thunder.configuration.crypto.passwordHashing.algorithm` in the Thunder extension chart.
+
+Choose the algorithm before the first installation. ThunderID checks each stored credential only with the configured algorithm, so changing it later makes every existing password and client secret fail.
+
+## Key Exchange
+
+Key exchange sets up the secret key for each TLS connection, so it is the part that harvest now, decrypt later targets. A classical exchange such as X25519 could be broken later by a quantum computer.
+
+A hybrid exchange, named `X25519MLKEM768`, combines X25519 with ML-KEM-768. The connection stays protected as long as either algorithm holds.
+
+A connection uses hybrid key exchange only when both of these are true:
+
+- The connection uses TLS 1.3.
+- Both ends support `X25519MLKEM768`.
+
+If either condition is not met, the connection falls back to a classical group without an error.
+
+### Connections at a Glance
+
+| Connection | Encrypted with TLS by default | Key exchange |
+|---|---|---|
+| Clients to the ingress (Console, API, ThunderID, agent endpoints, AI Gateway) | Yes on a production install | Classical until you enable hybrid. See [Ingress](#ingress). |
+| AI Gateway in the cluster to the Agent Manager gateway management port | Yes | Hybrid by default |
+| AI Gateway to LLM Service Providers and MCP servers | Depends on the upstream URL | Classical. See [AI Gateway Calls](#ai-gateway-calls-to-llm-service-providers-and-mcp-servers). |
+| Agent Manager API to external services, such as webhook receivers | Depends on the URL | Hybrid by default when the other end supports it |
+| Platform-hosted agents to the AI Gateway for LLM calls and traces | No, the in-cluster URL uses HTTP | None |
+| Agent Manager components inside the cluster, such as the API, Console, ThunderID, and OpenBao | No, plain HTTP | None |
+
+### Platform Services
+
+The Agent Manager API and observer are built with Go 1.26, which offers `X25519MLKEM768` by default on TLS 1.3, both when it accepts and when it opens a connection. Agent Manager does not change that default.
+
+In practice, this covers the gateway management port (`9243`), which an AI Gateway inside the cluster uses to register with Agent Manager. It also covers the calls the Agent Manager API makes to external services over HTTPS.
+
+Users reach the Console, the API, and the observer through the ingress, so those connections follow the ingress setting. Most connections between components inside the cluster use plain HTTP, so they have no key exchange to protect.
+
+### Ingress
+
+The ingress is kgateway. The kgateway release that Agent Manager installs offers only the classical groups `X25519` and `P-256`. As a result, browsers, `amctl`, and externally-hosted agents negotiate a classical key exchange even when they support hybrid.
+
+To enable hybrid, edit each Gateway that serves traffic you want to protect:
+
+| Traffic | Gateway | Namespace |
+|---|---|---|
+| Console, API, ThunderID, and AI Gateways outside the cluster that connect to Agent Manager | `gateway-default` | `openchoreo-control-plane` |
+| ThunderID over HTTPS on a k3d install | `amp-thunder-extension-https-gateway` | `openchoreo-control-plane` |
+| Agent endpoints, and LLM, MCP, and trace traffic to the AI Gateway | `gateway-default` | `openchoreo-data-plane` |
+| Trace viewing (observer) | `gateway-default` | `openchoreo-observability-plane` |
+
+Open the Gateway for editing:
+
+```bash
+kubectl edit gateway <gateway> -n <namespace>
+```
+
+Add the `kgateway.dev/ecdh-curves` option to the HTTPS listener. Keep the listener's existing settings, such as `mode` and `certificateRefs`. Only `options` is new.
+
+```yaml
+spec:
+  listeners:
+    - name: https
+      tls:
+        options:
+          kgateway.dev/ecdh-curves: "X25519MLKEM768,X25519,P-256"
+```
+
+Keep `X25519` and `P-256` in the list, so that clients without hybrid support can still connect. The charts do not expose this option, and a chart upgrade or an installer rerun can remove it. Check it again after each upgrade or rerun.
+
+### AI Gateway Calls to LLM Service Providers and MCP Servers
+
+When the AI Gateway calls an LLM Service Provider or an MCP server, its router offers only the classical groups `X25519` and `P-256`.
+
+The router supports hybrid through the `router.upstream.tls.ecdh_curves` setting. See the API Platform [router TLS configuration](https://wso2.com/api-platform/docs/api-gateway/2026.10.0/setup/ports-and-tls-configuration/#enabling-it-on-the-router). The gateway chart that Agent Manager installs does not expose this setting yet, and it cannot be added through the chart's `config_toml` value. These calls stay classical for now.
+
+## Verify
+
+A handshake succeeds with classical key exchange too, so check which group was negotiated instead of assuming. You need OpenSSL 3.5 or later. The default `openssl` on macOS is LibreSSL, which does not support the hybrid group.
+
+To check the ingress, run the following command. Replace `<host>` with the ingress host name, and `443` if your ingress uses a different HTTPS port.
+
+```bash
+openssl s_client -connect <host>:443 -tls1_3 -groups X25519MLKEM768:X25519 </dev/null 2>&1 \
+  | grep -E 'Negotiated TLS1.3 group|Peer Temp Key'
+```
+
+The output shows which key exchange the connection used:
+
+| Output | Meaning |
+|---|---|
+| `Negotiated TLS1.3 group: X25519MLKEM768` | Hybrid post-quantum key exchange |
+| `Peer Temp Key: X25519, 253 bits` | Classical key exchange |
+
+For AI Gateway calls to LLM Service Providers and MCP servers, the router records each negotiated group in its `ssl.curves` statistics. Until hybrid can be enabled for these calls, they show only classical groups.
+
+## Signatures
+
+All signatures in Agent Manager are classical. A large quantum computer could recover a private signing key from its public key, and Agent Manager publishes public keys as JSON Web Key Sets (JWKS). With the private key, an attacker could forge valid tokens until verifiers stop trusting that key.
+
+Unlike encrypted traffic, a signature recorded today reveals nothing later. Forgery needs a quantum computer at the time of the attack, so signatures are less urgent than key exchange.
+
+| What is signed | Signed by | Algorithm | Checked by |
+|---|---|---|---|
+| User and service tokens | ThunderID | RS256 (RSA with SHA-256) | Agent Manager API, observer, AI Gateway |
+| AgentID tokens | The ThunderID instance of each environment | RS256 | AI Gateway |
+| Tracing API keys | Agent Manager API | RS256 | AI Gateway |
+| Webhook deliveries | Agent Manager API | HMAC-SHA-256 | Your receiver |
+
+The Agent Manager API and observer accept RS256, RS384, and RS512. The AI Gateway accepts RS256, PS256, and ES256, and it rejects every other algorithm. HMAC-SHA-256 uses a shared secret and is not weakened by quantum computers in the same way. The TLS certificates are also signed with RSA, but they are checked only during the handshake, so a recording does not expose them.
+
+ML-DSA is not supported yet. ThunderID can sign tokens with an ML-DSA key, but the Agent Manager API, the observer, and the AI Gateway do not accept ML-DSA signatures. Do not configure an ML-DSA signing key in ThunderID.
+
+### Mitigations
+
+Until post-quantum signatures are supported, limit the impact of a forged signature:
+
+- **Keep token lifetimes short.** ThunderID access tokens last 1 hour. Tracing API keys last 90 days by default and cannot be revoked. Lower `agentManagerService.config.jwtSigning.defaultExpiry` in the Agent Manager chart, or choose a shorter expiry when you generate a key.
+- **Use strong keys.** The chart generates an RSA 4096 key pair for tracing API keys. To supply your own, set `jwtSigning.existingSecret` in the Agent Manager chart. Key size alone does not stop a quantum attack, so combine it with short lifetimes and rotation.
+- **Rotate signing keys regularly.** Publish the new public key first. Wait at least 5 minutes for the AI Gateway to refresh its key cache, then sign with the new key. Remove the old public key only after every token it signed has expired.
+
+## Current Limitations
+
+- **Signatures are classical.** Tokens and published keys use RSA. ML-DSA is not supported yet.
+- **The ingress is classical until you enable hybrid.** See [Ingress](#ingress).
+- **AI Gateway calls to LLM Service Providers and MCP servers are classical.** The gateway chart does not expose the setting yet.
+- **Upstream credentials in the AI Gateway database are not encrypted by the application.** Use storage-level encryption for the gateway database.
+- **Traffic that bypasses the AI Gateway is not covered.** An agent that calls a model or a tool directly uses its own TLS stack and settings.
+- **Older peers fall back silently.** If either end lacks hybrid support or TLS 1.3, the connection uses a classical group. Agent Manager has no setting that requires hybrid.
+
+## Related
+
+- [Production Recommendations](./production-recommendations.mdx): the checklist to run before going live.
+- [On Your Environment](./on-your-environment.mdx): the secret store options, including production OpenBao.
+- [Secure Agents with JWT Authentication](./secure-agents-with-jwt-authentication.mdx): how the AI Gateway validates tokens.

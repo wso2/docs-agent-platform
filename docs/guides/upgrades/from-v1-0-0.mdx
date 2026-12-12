@@ -16,6 +16,7 @@ The two distributions differ only in where the charts and images come from, the 
 | Change | Impact | Required action |
 | --- | --- | --- |
 | OpenChoreo moves from 1.2.0 to 1.2.8 | The CRDs are unchanged. A Helm upgrade of the Control Plane and Observability Plane reverts the service-account `client_id` entitlement patch. | Upgrade the four planes and re-apply the patch, as described in [Upgrade platform dependencies](./platform-dependencies.mdx). |
+| OpenBao moves from 2.5.1 to 2.6.6, on chart 0.29.6 | The StatefulSet uses `OnDelete`, so the running pod keeps the old version until you delete it. A production server restarts sealed. A dev-mode server loses everything written after installation. | Upgrade the chart, delete the pod, and unseal it, as described in [Upgrade platform dependencies](./platform-dependencies.mdx#step-8-upgrade-openbao-to-266). |
 | ThunderID moves from 1.0.0 to 1.0.2 | Platform Thunder and each environment Thunder are separate releases. | Upgrade each instance separately. |
 | kgateway moves from v2.2.1 to v2.3.11 | The `kgateway-crds` chart updates the kgateway CRDs. | Upgrade `kgateway-crds`, then `kgateway`. |
 | The Observability Plane enables an ingress NetworkPolicy | Monitor runs and run logs fail with `Connection refused` unless the Agent Manager observer is exempt. Log collection moves to a TLS passthrough route. | Upgrade the Observability Plane with the values in [Upgrade platform dependencies](./platform-dependencies.mdx#set-the-observability-plane-ingress-values). |
@@ -194,9 +195,9 @@ Each `gw-data-*.tar` file must be larger than zero bytes.
 
 Record a baseline: invoke representative agents, and note existing traces, monitor results, and API keys in use.
 
-## Step 3: Upgrade OpenChoreo, the observability modules, and Thunder
+## Step 3: Upgrade OpenChoreo, the observability modules, Thunder, and OpenBao
 
-Follow [Upgrade platform dependencies](./platform-dependencies.mdx) through its environment Thunder step. Leave the Gateway Operator at 0.11.0 until Step 6.
+Follow [Upgrade platform dependencies](./platform-dependencies.mdx) through its OpenBao step. Leave the Gateway Operator at 0.11.0 until Step 6.
 
 ## Step 4: Upgrade platform resources, then Agent Manager
 

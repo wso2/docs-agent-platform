@@ -344,7 +344,8 @@ Install with the chart defaults — persistent file storage on a PVC, sealed at 
 helm upgrade --install openbao oci://ghcr.io/openbao/charts/openbao \
   --namespace openbao \
   --create-namespace \
-  --version 0.25.6 \
+  --version 0.29.6 \
+  --set server.image.tag=2.6.6 \
   --set server.dataStorage.size=10Gi \
   --timeout 180s
 
@@ -372,9 +373,9 @@ kubectl exec -n openbao openbao-0 -- bao operator unseal <unseal-key-3>
 A sealed OpenBao must be unsealed again after every pod restart. For unattended restarts, configure [auto-unseal](https://openbao.org/docs/concepts/seal/) against your cloud KMS through the `server.standalone.config` seal stanza.
 
 :::warning AKS: use OpenBao 2.6 for Workload ID
-The `0.25.6` chart installs OpenBao 2.5.1, whose Azure Key Vault seal cannot authenticate with Microsoft Entra Workload ID. The webhook sets `AZURE_CLIENT_ID` on the pod, and 2.5.x then always calls the node's managed identity endpoint, failing with `ManagedIdentityCredential authentication failed ... Identity not found`. Granting the kubelet identity access to the key works around this, but lets any pod on those nodes use the unseal key.
+OpenBao 2.5's Azure Key Vault seal cannot authenticate with Microsoft Entra Workload ID. The webhook sets `AZURE_CLIENT_ID` on the pod, and 2.5.x then always calls the node's managed identity endpoint, failing with `ManagedIdentityCredential authentication failed ... Identity not found`. Granting the kubelet identity access to the key works around this, but lets any pod on those nodes use the unseal key.
 
-To use Workload ID, keep the `0.25.6` chart, override the image to OpenBao 2.6, and set `auth_method = "workload_identity"` in the seal stanza. Without that parameter, 2.6 still picks the managed identity endpoint whenever a client ID is present. Do not use OpenBao 2.7 or later with this guide: it removes the built-in Azure Key Vault seal and the `file` storage backend.
+To use Workload ID, keep the `0.29.6` chart and the OpenBao 2.6 image tag, and set `auth_method = "workload_identity"` in the seal stanza. Without that parameter, 2.6 still picks the managed identity endpoint whenever a client ID is present. Do not use OpenBao 2.7 or later with this guide: it removes the built-in Azure Key Vault seal and the `file` storage backend.
 
 ```yaml
 server:
@@ -484,7 +485,8 @@ The single-cluster values file runs OpenBao in **dev mode** — in-memory backen
 helm upgrade --install openbao oci://ghcr.io/openbao/charts/openbao \
   --namespace openbao \
   --create-namespace \
-  --version 0.25.6 \
+  --version 0.29.6 \
+  --set server.image.tag=2.6.6 \
   --values "${AMP_DIST}/deployments/single-cluster/values-openbao.yaml" \
   --timeout 180s
 

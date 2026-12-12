@@ -269,7 +269,8 @@ OpenBao provides secret management for the Workflow Plane and deployed agents:
 helm upgrade --install openbao oci://ghcr.io/openbao/charts/openbao \
   --namespace openbao \
   --create-namespace \
-  --version 0.25.6 \
+  --version 0.29.6 \
+  --set server.image.tag=2.6.6 \
   --values "${AMP_DIST}/deployments/single-cluster/values-openbao.yaml" \
   --timeout 180s
 

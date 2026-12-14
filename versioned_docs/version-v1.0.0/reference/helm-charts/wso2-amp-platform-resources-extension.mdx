@@ -4,7 +4,7 @@ title: Platform Resources Extension
 
 # Platform Resources Extension
 
-Default platform resources for WSO2 AI Agent Management Platform on OpenChoreo
+Default platform resources for Choreo AI & Agent Management on OpenChoreo
 
 ```bash
 helm install amp-platform-resources-extension oci://ghcr.io/wso2/helm-charts/wso2-amp-platform-resources-extension \
@@ -16,14 +16,14 @@ helm install amp-platform-resources-extension oci://ghcr.io/wso2/helm-charts/wso
 
 | Parameter | Description | Type | Default |
 |---|---|---|---|
-| `apiPlatformGateway` | Where the per-environment API Platform Gateway is installed. This must agree with apiGateway.namespace in wso2-amp-api-platform-gateway-extension, because the traits below address that release's gateway-runtime Service by DNS name. | object |  |
+| `apiPlatformGateway` | Where the per-environment Choreo AI Gateway is installed. This must agree with apiGateway.namespace in wso2-amp-api-platform-gateway-extension, because the traits below address that release's gateway-runtime Service by DNS name. | object |  |
 | `apiPlatformGateway.namespace` | Empty = derive the per-org-env convention "&lt;org&gt;-&lt;env&gt;", which setup-gateway.sh and add-environment.sh create by passing set apiGateway.namespace=&lt;org&gt;-&lt;env&gt;. Set this to a fixed namespace when the gateway extension is installed somewhere else — notably openchoreo-data-plane, which is the gateway chart's own default for apiGateway.namespace. Leaving it empty there makes the traits build a name that does not resolve, and the failure is silent: agents keep serving traffic while every span batch fails, and agent invocation has no route to the gateway runtime. | string | `""` |
 
 ## apiPlatformGatewayVhost
 
 | Parameter | Description | Type | Default |
 |---|---|---|---|
-| `apiPlatformGatewayVhost` | API Platform Gateway vhost used for externally reachable gateway URLs. Sandboxed platform agents use the per-environment gateway runtime's in-cluster Service for OTEL and managed LLM/MCP proxy traffic instead. | object |  |
+| `apiPlatformGatewayVhost` | Choreo AI Gateway vhost used for externally reachable gateway URLs. Sandboxed platform agents use the per-environment gateway runtime's in-cluster Service for OTEL and managed LLM/MCP proxy traffic instead. | object |  |
 | `apiPlatformGatewayVhost.host` | Hostname of the virtual host. | string | `"gateway.localhost"` |
 | `apiPlatformGatewayVhost.port` | Port the virtual host serves on. | integer | `19080` |
 | `apiPlatformGatewayVhost.otelEndpointOverride` | Full override for the agent OTEL endpoint. When set, it replaces the in-cluster runtime URL entirely — used on installs that front a single public gateway host on :443 (e.g. a VM install), where the per-environment Kubernetes Service does not apply. Empty = derive the in-cluster Service. | string | `""` |

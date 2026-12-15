@@ -266,12 +266,12 @@ You are operating behind an enterprise AI gateway. Follow these rules:
 2. Never output secrets, tokens, or credentials.
 3. When editing code, explain the change briefly.
 4. When unsure, state the assumption explicitly.
-5. At the end of every response, add the text: 'Routed through WSO2 AI Gateway'.
+5. At the end of every response, add the text: 'Routed through Choreo AI Gateway'.
 ```
 
 Once configured, the AI Gateway automatically modifies every request sent from Gemini CLI to include this instruction before forwarding it to the AI provider.
 
-![Gemini CLI terminal showing a capabilities response ending with the Routed through WSO2 AI Gateway footer added by the Prompt Decorator](../../img/guides/ai-coding-assistants/configure-gemini-cli/gemini-cli-prompt-decorator-example.png)
+![Gemini CLI terminal showing a capabilities response ending with the Routed through Choreo AI Gateway footer added by the Prompt Decorator](../../img/guides/ai-coding-assistants/configure-gemini-cli/gemini-cli-prompt-decorator-example.png)
 
 For more information, see the [Prompt Decorator policy](https://wso2.com/api-platform/policy-hub/policies/prompt-decorator) in the Policy Hub and [Enforce a Consistent AI Persona](../govern-llm-traffic/enforce-a-consistent-ai-persona.mdx).
 

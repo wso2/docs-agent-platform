@@ -3,6 +3,8 @@ sidebar_position: 5
 description: What the Agent Manager 2026.11.0 short-term support (STS) release is, how it differs from LTS releases, and how to get registry credentials to install it.
 ---
 
+import K3dInstallCommand from './_partials/_k3d-install-command.mdx';
+
 # About the STS Release
 
 WSO2 Agent Manager 2026.11.0 is a short-term support (STS) release available to everyone for evaluation. You can download it from the WSO2 website or use your existing WSO2 subscription. Both options provide the registry credentials required for installation.
@@ -75,17 +77,9 @@ The list starts with the release, `2026.11.0`, followed by its updates in order,
 
 ### One Command
 
-Run the subscription installer. It installs the newest published version:
+Run the subscription installer. Pick your project and version to build the command. The newest version is selected; pick an earlier one only if WSO2 asked you to use it:
 
-```bash
-curl -fsSL https://github.com/wso2/agent-manager/releases/download/amp/v2026.11.0/k3d-install-subscription.sh | bash -s -- --project <project>
-```
-
-To install a particular version, such as one WSO2 asked you to use, add `--version`:
-
-```bash
-curl -fsSL https://github.com/wso2/agent-manager/releases/download/amp/v2026.11.0/k3d-install-subscription.sh | bash -s -- --project <project> --version 2026.11.0-u2
-```
+<K3dInstallCommand />
 
 The script asks for your registry username and token, and reads the token without echoing it. It then:
 

@@ -14,8 +14,8 @@ Set up a production-grade, single-cluster Agent Manager deployment on an existin
 The [Quick Start Guide](../get-started/quick-start.mdx) installs everything in a single command using a dev container with k3d, the [k3d guide](./on-k3d.mdx) covers a local cluster install, and the [VM guide](./on-a-vm.mdx) covers a single-machine install. Use this page when you are deploying to a real cluster.
 :::
 
-:::info WSO2 subscription
-With a WSO2 subscription or evaluation, you install the WSO2-supported build from `registry.wso2.com`. Select the **WSO2 Subscription** tab wherever this guide shows one, and see [Install with a WSO2 Subscription](./install-with-a-wso2-subscription.mdx) for how to get your registry credentials.
+:::info Choreo Labs subscription
+With a Choreo Labs subscription or evaluation, you install the Choreo Labs-supported build from `registry.wso2.com`. Select the **Choreo Labs Subscription** tab wherever this guide shows one, and see [Install with a Choreo Labs Subscription](./install-with-a-wso2-subscription.mdx) for how to get your registry credentials.
 :::
 
 :::info Stronger agent isolation tiers
@@ -44,7 +44,7 @@ The main flow assumes you control a DNS zone. If you are evaluating on a cluster
 
 | Requirement | Minimum |
 |-------------|---------|
-| Kubernetes version | 1.32+ |
+| Kubernetes version | 1.32 to 1.35. Kubernetes 1.36 and later are outside kgateway's supported range and not validated; see the kgateway note in Phase 1, Step 1 |
 | Nodes | 3 |
 | CPU per node | 4 cores |
 | RAM per node | 8 GB |
@@ -159,7 +159,7 @@ export THUNDER_INTERNAL_URL="http://amp-thunder-extension-service.${THUNDER_NS}.
 export INSTRUMENTATION_URL="http://default-default.gateway.localhost:19080/otel"
 ```
 
-With a WSO2 subscription or evaluation, also point the charts at the registry and sign Helm in to `registry.wso2.com`:
+With a Choreo Labs subscription or evaluation, also point the charts at the registry and sign Helm in to `registry.wso2.com`:
 
 <Tabs groupId="distribution" queryString>
 <TabItem value="community" label="Community" default>
@@ -167,9 +167,9 @@ With a WSO2 subscription or evaluation, also point the charts at the registry an
 Nothing to change. The charts come from `ghcr.io/wso2`.
 
 </TabItem>
-<TabItem value="subscription" label="WSO2 Subscription">
+<TabItem value="subscription" label="Choreo Labs Subscription">
 
-Replace `<version>` and `<project>` with your values from [Install with a WSO2 Subscription](./install-with-a-wso2-subscription.mdx). The version is `1.0.0` for the release, or `1.0.0-u<N>` for update N. Phase 2 uses the same username and token to create the image pull secret.
+Replace `<version>` and `<project>` with your values from [Install with a Choreo Labs Subscription](./install-with-a-wso2-subscription.mdx). The version is `1.0.0` for the release, or `1.0.0-u<N>` for update N. Phase 2 uses the same username and token to create the image pull secret.
 
 ```bash
 export VERSION="<version>"
@@ -224,7 +224,7 @@ export OPENSEARCH_PASSWORD="$(openssl rand -base64 24)"
 
 | Variable | Set on | Also consumed by |
 |---|---|---|
-| `AMP_API_CLIENT_SECRET` | Thunder ([Step 4](#step-4-install-thunder-extension-identity-provider)) | Agent Manager, API Platform Gateway extension (Phase 2) |
+| `AMP_API_CLIENT_SECRET` | Thunder ([Step 4](#step-4-install-thunder-extension-identity-provider)) | Agent Manager, Choreo AI Gateway extension (Phase 2) |
 | `AMP_SYSTEM_CLIENT_SECRET` | Thunder ([Step 4](#step-4-install-thunder-extension-identity-provider)) | Agent Manager (Phase 2), OpenBao seed ([Step 2](#step-2-set-up-the-secret-stores)) |
 | `AMP_PUBLISHER_CLIENT_SECRET` | Thunder ([Step 4](#step-4-install-thunder-extension-identity-provider)) | OpenBao seed — read by evaluation workflows at runtime |
 | `AM_OBSERVER_CLIENT_SECRET` | Thunder ([Step 4](#step-4-install-thunder-extension-identity-provider)) | Observability extension (Phase 2) |
@@ -235,7 +235,7 @@ Keep this shell session for the whole install, and store the values in your secr
 
 :::info OTLP trace ingest
 
-`INSTRUMENTATION_URL` is the trace-export endpoint shown to agent developers; the traffic rides the data-plane gateway's `/otel` route. Agents running inside the cluster can use the default route hostname `http://default-default.gateway.localhost:19080/otel` (resolvable in-cluster). For agents running outside the cluster, install the API Platform Gateway extension with a public hostname whose DNS points at the data-plane gateway LoadBalancer — `--set gateway.vhost=https://otel.${BASE_DOMAIN}` and `--set gateway.hostname=otel.${BASE_DOMAIN}` — and set `INSTRUMENTATION_URL=https://otel.${BASE_DOMAIN}/otel`.
+`INSTRUMENTATION_URL` is the trace-export endpoint shown to agent developers; the traffic rides the data-plane gateway's `/otel` route. Agents running inside the cluster can use the default route hostname `http://default-default.gateway.localhost:19080/otel` (resolvable in-cluster). For agents running outside the cluster, install the Choreo AI Gateway extension with a public hostname whose DNS points at the data-plane gateway LoadBalancer — `--set gateway.vhost=https://otel.${BASE_DOMAIN}` and `--set gateway.hostname=otel.${BASE_DOMAIN}` — and set `INSTRUMENTATION_URL=https://otel.${BASE_DOMAIN}/otel`.
 
 :::
 
@@ -288,20 +288,28 @@ helm upgrade --install external-secrets oci://ghcr.io/external-secrets/charts/ex
   --wait --timeout 180s
 ```
 
-**kgateway (v2.2.1)** — the network gateway for OpenChoreo planes:
+**kgateway (v2.3.11)** — the network gateway for OpenChoreo planes:
 
 ```bash
 helm upgrade --install kgateway-crds oci://cr.kgateway.dev/kgateway-dev/charts/kgateway-crds \
   --create-namespace \
   --namespace openchoreo-control-plane \
-  --version v2.2.1
+  --version v2.3.11
 
 helm upgrade --install kgateway oci://cr.kgateway.dev/kgateway-dev/charts/kgateway \
   --namespace openchoreo-control-plane \
   --create-namespace \
-  --version v2.2.1 \
+  --version v2.3.11 \
   --set controller.extraEnv.KGW_ENABLE_GATEWAY_API_EXPERIMENTAL_FEATURES=true
 ```
+
+:::note
+Install kgateway v2.3.11 as shown, even though Agent Manager 1.0.0 was first released with v2.2.1. Kubernetes 1.37 and later, and some managed 1.36 builds such as AKS 1.36.5, reject the CRDs of kgateway v2.2.x and v2.3.0 to v2.3.6 with `estimated rule cost exceeds budget`. The `kgateway` chart then installs without those CRDs.
+
+kgateway v2.3.11 fixes the CRD rejection, but kgateway lists Kubernetes 1.31 to 1.35 as [supported for 2.3.x](https://kgateway.dev/docs/envoy/2.3.x/reference/versions/). Neither kgateway nor Agent Manager 1.0.0 has been validated on Kubernetes 1.36 or later. For a supported installation, use Kubernetes 1.35 or earlier.
+
+If an earlier attempt failed with this error, run the same two commands again. They upgrade the existing releases in place.
+:::
 
 :::note
 Evaluating on Rancher Desktop / k3s? See the [Rancher Desktop / k3s appendix](#appendix-rancher-desktop--k3s) — Traefik must be removed before this step.
@@ -362,6 +370,45 @@ kubectl exec -n openbao openbao-0 -- bao operator unseal <unseal-key-3>
 ```
 
 A sealed OpenBao must be unsealed again after every pod restart. For unattended restarts, configure [auto-unseal](https://openbao.org/docs/concepts/seal/) against your cloud KMS through the `server.standalone.config` seal stanza.
+
+:::warning AKS: use OpenBao 2.6 for Workload ID
+The `0.25.6` chart installs OpenBao 2.5.1, whose Azure Key Vault seal cannot authenticate with Microsoft Entra Workload ID. The webhook sets `AZURE_CLIENT_ID` on the pod, and 2.5.x then always calls the node's managed identity endpoint, failing with `ManagedIdentityCredential authentication failed ... Identity not found`. Granting the kubelet identity access to the key works around this, but lets any pod on those nodes use the unseal key.
+
+To use Workload ID, keep the `0.25.6` chart, override the image to OpenBao 2.6, and set `auth_method = "workload_identity"` in the seal stanza. Without that parameter, 2.6 still picks the managed identity endpoint whenever a client ID is present. Do not use OpenBao 2.7 or later with this guide: it removes the built-in Azure Key Vault seal and the `file` storage backend.
+
+```yaml
+server:
+  image:
+    tag: "2.6.6"
+  dataStorage:
+    size: 10Gi
+  serviceAccount:
+    annotations:
+      azure.workload.identity/client-id: <managed-identity-client-id>
+  extraLabels:
+    azure.workload.identity/use: "true"
+  standalone:
+    config: |
+      ui = true
+
+      listener "tcp" {
+        tls_disable = 1
+        address = "[::]:8200"
+        cluster_address = "[::]:8201"
+      }
+      storage "file" {
+        path = "/openbao/data"
+      }
+      seal "azurekeyvault" {
+        auth_method = "workload_identity"
+        tenant_id   = "<tenant-id>"
+        vault_name  = "<key-vault-name>"
+        key_name    = "openbao-unseal"
+      }
+```
+
+Do not set `AZURE_CLIENT_ID` yourself; the webhook injects it from the ServiceAccount annotation. The managed identity needs a federated credential for the subject `system:serviceaccount:openbao:openbao` with your cluster's OIDC issuer, and the **Key Vault Crypto User** role on the vault (or the `get`, `wrapKey`, and `unwrapKey` key permissions with access policies). The key must be RSA. With a KMS seal, initialize with `bao operator init -recovery-shares=5 -recovery-threshold=3` instead of the `-key-shares` command above, and skip the `unseal` commands.
+:::
 
 Create the KV v2 mount, the Kubernetes auth role the platform expects, and the seeded secrets (dev mode does this automatically; a sealed installation does not):
 
@@ -618,6 +665,17 @@ CREATE ROLE thunder LOGIN PASSWORD '...';
 GRANT thunder TO CURRENT_USER;  -- required on managed PostgreSQL; harmless elsewhere
 CREATE DATABASE configdb OWNER thunder;  -- likewise entitydb, runtime_transient, runtime_persistent
 ```
+
+:::warning Azure Database for PostgreSQL
+On Azure Database for PostgreSQL flexible server, the `public` schema of every database is owned by `azure_pg_admin`, not by the database owner. If loading the schema fails with `permission denied for schema public`, hand the schema to the owning role in each database as the admin user. This relies on the `GRANT` and `OWNER` above:
+
+```bash
+for db in configdb entitydb runtime_transient runtime_persistent; do
+  psql "host=your-db.example.com user=<admin-user> dbname=${db} sslmode=require" \
+    -c 'ALTER SCHEMA public OWNER TO thunder;'
+done
+```
+:::
 
 The same applies to the Agent Manager database role in [Phase 2](#phase-2-agent-manager-installation).
 
@@ -1461,13 +1519,46 @@ helm upgrade amp oci://${HELM_CHART_REGISTRY}/wso2-agent-manager \
 The two ports must match the `environment.gateway.http.port` and `https.port` you set above — the same one-port-per-listener rule, for the same reason. The four Thunder values are equally important: they make the API and Console agree that an environment's identity URL is `https://<handle>.${BASE_DOMAIN}`, rather than the local `amp.localhost` default.
 
 :::warning Creating later environments from the Console on custom TLS installations
-The current Console-generated command carries the Thunder base domain and TLS setting, but not the platform Thunder issuer, public JWKS URL, or CA-trust mode. Those values are required by `add-environment-thunder.sh` on a custom TLS installation. Do not use the Console-generated command for a later environment until the Console runtime configuration is extended to provide those values; this release does not yet provide a supported Console workflow for that case.
+The Console's generated command for later environments omits the platform Thunder issuer, its JWKS URL, and the CA-trust mode. On a TLS install, the new environment's Thunder then trusts the wrong issuer, stops with `Platform Thunder CA cert is not available`, or fetches the platform Thunder's signing keys from the local default `https://thunder.amp.localhost:8443/oauth2/jwks`, so it cannot verify any token the platform Thunder issues. Add these variables to the generated command before you run it:
+
+- `PLATFORM_THUNDER_ISSUER="${THUNDER_PUBLIC_URL}"`
+- `PLATFORM_THUNDER_JWKS_URL="${THUNDER_PUBLIC_URL}/oauth2/jwks"`
+- `SKIP_CA_BUNDLE_TRUST=true` when your certificates come from a public CA such as Let's Encrypt, or `PLATFORM_THUNDER_CA_PEM="$(cat <ca-file>.pem)"` when they come from a private CA.
+
+If the Thunder step fails, the script falls back to the platform Thunder and still reports that setup is complete. Check its output for a warning before you continue. A missing JWKS URL does not fail the script, so also confirm that `jwksUrl` under `trustedIssuer` is `${THUNDER_PUBLIC_URL}/oauth2/jwks`:
+
+```bash
+helm get values amp-thunder-<org>-<env> -n amp-thunder-<org>-<env> | grep -A3 trustedIssuer
+```
+
+The command is safe to run again with the missing variables.
 :::
 
 Skip this and added environments still install, but their agents are published on `am-gateway.localhost`: the console shows an empty invoke URL and try-out returns `405` against its own host. The symptom appears only when you create a second environment, long after this step.
 
+:::warning Set the gateway namespace for added environments
+[Step 4](#step-4-platform-resources) points agent routes and trace export at `${DATA_PLANE_NS}` for every environment, not only the default one. `add-environment.sh` installs an added environment's gateway into `<org>-<env>` unless `GATEWAY_NAMESPACE` is set, and the Console-generated command does not set it. Agents in that environment then point at a gateway Service that does not exist: invocations never reach the gateway, which the Console's Try It shows as a CORS error, and no traces arrive. Add this variable to the generated command, or to your own `add-environment.sh` command:
+
+- `GATEWAY_NAMESPACE="${DATA_PLANE_NS}"`
+
+When the script finishes, this should list the new gateway's runtime Service:
+
+```bash
+kubectl get svc -n ${DATA_PLANE_NS} api-platform-<org>-<env>-gw-gateway-gateway-runtime
+```
+
+For an environment you already created without it, add a Service with the expected name that points at the gateway in `<org>-<env>`:
+
+```bash
+kubectl create service externalname api-platform-<org>-<env>-gw-gateway-gateway-runtime \
+  -n ${DATA_PLANE_NS} \
+  --external-name api-platform-<org>-<env>-gw-gateway-gateway-runtime.<org>-<env>.svc.cluster.local \
+  --tcp=22893:22893
+```
+:::
+
 :::note Publishing added environments' gateways
-Each added environment also gets its own API Platform Gateway at `<env>-<org>.<gatewayBaseDomain>`, which carries that environment's OTel ingest and LLM-proxy endpoints. Those stay in-cluster unless you gave the gateway a public hostname (see [`INSTRUMENTATION_URL`](#1-hostnames)) — deployed agents reach the runtime in-cluster either way, so this only matters for callers outside the cluster.
+Each added environment also gets its own Choreo AI Gateway at `<env>-<org>.<gatewayBaseDomain>`, which carries that environment's OTel ingest and LLM-proxy endpoints. Those stay in-cluster unless you gave the gateway a public hostname (see [`INSTRUMENTATION_URL`](#1-hostnames)) — deployed agents reach the runtime in-cluster either way, so this only matters for callers outside the cluster.
 
 If you did, record it too, so added environments publish a reachable URL rather than a `localhost` one. Run this instead of the command above — it carries the same three agent settings plus the gateway ones:
 
@@ -1527,6 +1618,15 @@ The script checks these settings before it creates anything and stops with a mes
    ```
 
    The role must own the databases, or hold `SELECT`, `INSERT`, `UPDATE`, and `DELETE` on every table in them. The `GRANT` line matters on managed services such as RDS, Cloud SQL, and Azure Database; [Step 4](#step-4-install-thunder-extension-identity-provider) explains why. The prefix can use up to 41 lowercase letters, digits, and underscores, and must start with a letter.
+
+   On Azure Database for PostgreSQL flexible server, the `public` schema of each database is owned by `azure_pg_admin`. If the next step fails with `permission denied for schema public`, hand the schema to the role in each database as the admin user:
+
+   ```bash
+   for db in configdb entitydb runtime_transient runtime_persistent; do
+     psql "host=your-db.example.com user=<admin-user> dbname=th_default_${db} sslmode=require" \
+       -c 'ALTER SCHEMA public OWNER TO thunder_default;'
+   done
+   ```
 
 2. Load Thunder's schema into each database. The script does not create tables, and an empty database makes the install fail. Take the schema from the same ThunderID version the script installs:
 
@@ -1933,7 +2033,7 @@ The install steps carry the values; these are the reference pages behind them.
 | Secret management | [OpenChoreo secret management](https://openchoreo.dev/docs/platform-engineer-guide/secret-management/), [OpenBao auto-unseal](https://openbao.org/docs/concepts/seal/) |
 | Observability storage | [OpenChoreo observability and alerting](https://openchoreo.dev/docs/platform-engineer-guide/observability-alerting/) |
 | Container registry | [OpenChoreo registry configuration](https://openchoreo.dev/docs/platform-engineer-guide/container-registry-configuration/#registry-providers) |
-| API Platform Gateway | [High-availability production deployment](https://wso2.com/api-platform/docs/api-gateway/1.1.0/deployment/high-availability-production-deployment/), [database configuration](https://wso2.com/api-platform/docs/api-gateway/1.1.0/deployment/production-deployment/database-configuration/) |
+| Choreo AI Gateway | [High-availability production deployment](https://wso2.com/api-platform/docs/api-gateway/1.1.0/deployment/high-availability-production-deployment/), [database configuration](https://wso2.com/api-platform/docs/api-gateway/1.1.0/deployment/production-deployment/database-configuration/) |
 | AI Gateway | [Kubernetes deployment with the gateway operator](https://wso2.com/api-platform/docs/ai-gateway/1.1.0/deployment-modes/kubernetes/gateway-operator/) |
 
 #### Observability storage

@@ -1,0 +1,102 @@
+---
+sidebar_position: 4
+---
+
+# On-Behalf-Of (OBO) Access
+
+On-behalf-of (OBO) access lets an agent call an MCP tool for a person or another identity that invoked it. The MCP call carries both identities:
+
+- the **invoking identity**, whose permissions are used; and
+- the **Agent ID**, which records which agent performed the action.
+
+For example, if a user asks an agent to read an order, OBO lets the MCP server confirm that the user may read orders and record that the agent acted for that user.
+
+OBO is useful when an agent must not rely only on its own permissions. It gives each delegated tool call a clear user, agent, target MCP proxy, and set of allowed scopes.
+
+## Agent Access and OBO Access
+
+| | Agent access | OBO access |
+|---|---|---|
+| Identity represented | The agent | The invoking identity and the agent |
+| Permissions used | The agent's roles | The permissions allowed for both the invoking identity and the agent |
+| Typical use | Scheduled or autonomous work | A request made for a particular user |
+| Token claims | Agent is the subject | User is the subject (`sub`) and Agent ID is the actor (`act`) |
+
+OBO does not give an agent extra permissions. ThunderID issues only the scopes allowed for the requested MCP resource, the invoking identity, and the agent.
+
+## Choose How the Agent Gets Delegated Access
+
+ThunderID supports two common OBO journeys:
+
+| Journey | Use it when | User interaction |
+|---|---|---|
+| **Sign in through the agent** | The agent or its client can open a browser and receive an OAuth callback | The user signs in and may be asked to approve access |
+| **Exchange an existing user token** | A caller application has already authenticated the user and sends that token to the agent | No new sign-in or consent screen during the exchange |
+
+Both journeys end with a token for one MCP proxy. If the agent needs a different MCP proxy, it must obtain another token for that resource.
+
+:::important
+The agent must implement the selected OAuth journey. Agent Manager creates the Agent ID and links you to ThunderID, but it does not run the sign-in or token exchange inside your agent.
+:::
+
+## How Token Exchange Works
+
+```mermaid
+sequenceDiagram
+    participant App as Caller application
+    participant Agent
+    participant T as Environment ThunderID
+    participant G as Environment gateway
+    participant MCP as MCP server
+
+    App->>Agent: Call with existing user token
+    Agent->>T: Exchange user token + Agent ID token
+    T-->>Agent: Delegated token for one MCP proxy
+    Agent->>G: MCP call with delegated token
+    G->>MCP: Forward authorized tool call
+    MCP-->>Agent: Tool result
+```
+
+For interactive sign-in, the agent first sends the user's browser to ThunderID. ThunderID authenticates the user and returns an authorization code to the agent. The agent exchanges that code for the same kind of delegated MCP token.
+
+## Where You Configure OBO
+
+Each environment has its own ThunderID instance. Configure OBO in every environment where the agent needs delegated access.
+
+| Configuration | Where |
+|---|---|
+| MCP scopes and roles | Agent Manager Console |
+| Agent's delegated grants | Environment ThunderID console |
+| User groups and external IdP connection | Environment ThunderID console |
+| Agent implementation for sign-in or token exchange | Your agent or caller application |
+
+The agent's **Agent ID** page provides a direct link to the correct ThunderID console.
+
+## External Identity Providers
+
+Users do not need to originate in ThunderID. You can connect an external OpenID Connect (OIDC) identity provider, such as Microsoft Entra ID, Okta, or Google.
+
+Choose the connection based on your journey:
+
+- Use an **OpenID Connect Provider** when users sign in through ThunderID. It can also support token exchange.
+- Use a **Trusted Token Issuer** when the agent only exchanges tokens that the external IdP already issued. It cannot provide an interactive sign-in page.
+
+We recommend using an **OpenID Connect Provider with interactive sign-in**. This lets ThunderID authenticate or link the external user and assign the user to a local group that holds the MCP role.
+
+Permissions are supplied differently for the two journeys:
+
+- For interactive sign-in, provision the external user into a local ThunderID group that holds the MCP role.
+- For token exchange only, the external user token must already contain the MCP scopes requested by the agent.
+
+See [Set Up OBO for Users from Your Identity Provider](../guides/obo-for-users-from-your-identity-provider.mdx).
+
+## Related Concepts
+
+- [AgentID](./agentid.mdx) identifies the agent that performs the delegated action.
+- [MCP Proxy](./mcp-proxy.mdx) is the resource for which the delegated token is issued.
+- [Gateway](./gateway.mdx) validates the token before forwarding the tool call.
+
+## What's Next
+
+- [Set Up OBO for an Agent](../guides/set-up-obo-for-an-agent.mdx)
+- [Set Up OBO for Users from Your Identity Provider](../guides/obo-for-users-from-your-identity-provider.mdx)

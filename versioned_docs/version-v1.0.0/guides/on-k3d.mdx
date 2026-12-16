@@ -14,8 +14,8 @@ Install the Agent Manager on a local Kubernetes cluster using [k3d](https://k3d.
 Use the **Run One Command** tab under [Install](#install): one script creates the cluster and installs everything. Use the **Guided Install** tab when you want to understand the full setup or need to customize it. The [Quick Start Guide](../get-started/quick-start.mdx) runs the same installer inside a dev container, if you'd rather not install k3d, kubectl and Helm on your machine.
 :::
 
-:::info WSO2 subscription
-With a WSO2 subscription or evaluation, you install the WSO2-supported build from `registry.wso2.com`. Select the **WSO2 Subscription** tab wherever this guide shows one, and see [Install with a WSO2 Subscription](./install-with-a-wso2-subscription.mdx) for how to get your registry credentials.
+:::info Choreo Labs subscription
+With a Choreo Labs subscription or evaluation, you install the Choreo Labs-supported build from `registry.wso2.com`. Select the **Choreo Labs Subscription** tab wherever this guide shows one, and see [Install with a Choreo Labs Subscription](./install-with-a-wso2-subscription.mdx) for how to get your registry credentials.
 :::
 
 :::info Stronger agent isolation tiers
@@ -112,13 +112,13 @@ curl -fsSL https://github.com/wso2/agent-manager/releases/download/amp/v1.0.0/k3
 ```
 
 </TabItem>
-<TabItem value="subscription" label="WSO2 Subscription">
+<TabItem value="subscription" label="Choreo Labs Subscription">
 
 ```bash
 curl -fsSL https://github.com/wso2/agent-manager/releases/download/amp/v1.0.0/k3d-install-subscription.sh | bash -s -- --project <project>
 ```
 
-Replace `<project>` with `wso2-agent-manager` for a subscription, or `wso2-agent-manager-evaluations` for an evaluation. The script asks for your registry credentials and installs the newest published version. To install a particular version, add `--version`, for example `--version 1.0.0-u2`. See [Install with a WSO2 Subscription](./install-with-a-wso2-subscription.mdx#one-command) for its options.
+Replace `<project>` with `wso2-agent-manager` for a subscription, or `wso2-agent-manager-evaluations` for an evaluation. The script asks for your registry credentials and installs the newest published version. To install a particular version, add `--version`, for example `--version 1.0.0-u2`. See [Install with a Choreo Labs Subscription](./install-with-a-wso2-subscription.mdx#one-command) for its options.
 
 </TabItem>
 </Tabs>
@@ -332,7 +332,7 @@ export INSTRUMENTATION_URL="http://default-default.gateway.localhost:19080/otel"
 In k3d, every management endpoint is accessed through a plane gateway using a hostname: Thunder, the Console, and the API via the Control Plane kgateway on port 8080 (`thunder.amp.localhost`, `console.amp.localhost`, `api.amp.localhost`), and the Agent Manager Observer via the Observability Plane kgateway on port 11080 (`traces.amp.localhost`). These match the chart defaults and the Control Plane / Observability Plane OIDC configuration. No port-forwarding is needed; `*.localhost` names resolve to the loopback address in browsers and curl.
 :::
 
-With a WSO2 subscription or evaluation, also point the charts at the registry and sign Helm in to `registry.wso2.com`:
+With a Choreo Labs subscription or evaluation, also point the charts at the registry and sign Helm in to `registry.wso2.com`:
 
 <Tabs groupId="distribution" queryString>
 <TabItem value="community" label="Community" default>
@@ -340,9 +340,9 @@ With a WSO2 subscription or evaluation, also point the charts at the registry an
 Nothing to change. The charts come from `ghcr.io/wso2`.
 
 </TabItem>
-<TabItem value="subscription" label="WSO2 Subscription">
+<TabItem value="subscription" label="Choreo Labs Subscription">
 
-Replace `<version>` and `<project>` with your values from [Install with a WSO2 Subscription](./install-with-a-wso2-subscription.mdx). The version is `1.0.0` for the release, or `1.0.0-u<N>` for update N. Phase 2 uses the same username and token to create the image pull secret.
+Replace `<version>` and `<project>` with your values from [Install with a Choreo Labs Subscription](./install-with-a-wso2-subscription.mdx). The version is `1.0.0` for the release, or `1.0.0-u<N>` for update N. Phase 2 uses the same username and token to create the image pull secret.
 
 ```bash
 export VERSION="<version>"
@@ -804,7 +804,7 @@ With OpenChoreo running, you can now install the Agent Manager components — th
 
 ### Provision Thunder Identity Provider for the Default Environment
 
-Every Environment needs its own dedicated Thunder ID instance. This is separate from the platform Thunder installed in Phase 1, which only handles console and API login. This instance is what issues each agent its own OAuth2 credential (AgentID) in that Environment. Agents can still be created without it, but they will never get an AgentID there — Agent Manager keeps retrying and failing in the background, and the API Platform Gateway Extension silently skips registering its ThunderKeyManager identity provider, so the Identity Providers page stays empty with no error anywhere in the platform. Run this once the Agent Manager API is reachable at `${API_PUBLIC_URL}`:
+Every Environment needs its own dedicated Thunder ID instance. This is separate from the platform Thunder installed in Phase 1, which only handles console and API login. This instance is what issues each agent its own OAuth2 credential (AgentID) in that Environment. Agents can still be created without it, but they will never get an AgentID there — Agent Manager keeps retrying and failing in the background, and the Choreo AI Gateway Extension silently skips registering its ThunderKeyManager identity provider, so the Identity Providers page stays empty with no error anywhere in the platform. Run this once the Agent Manager API is reachable at `${API_PUBLIC_URL}`:
 
 ```bash
 ENV_NAME=default \
@@ -1008,5 +1008,5 @@ All Agent Manager-specific configuration files used in this guide:
 | [values-op.yaml](https://raw.githubusercontent.com/wso2/agent-manager/amp/v1.0.0/deployments/single-cluster/values-op.yaml) | Observability Plane — standalone OpenSearch, AMP Thunder OIDC |
 | [values-openbao.yaml](https://raw.githubusercontent.com/wso2/agent-manager/amp/v1.0.0/deployments/single-cluster/values-openbao.yaml) | OpenBao — dev mode, Kubernetes auth, pre-seeded secrets |
 | [oc-collector-configmap.yaml](https://raw.githubusercontent.com/wso2/agent-manager/amp/v1.0.0/deployments/values/oc-collector-configmap.yaml) | Custom OTel Collector ConfigMap for trace ingestion |
-| [wso2-amp-api-platform-gateway-extension](https://github.com/wso2/agent-manager/tree/amp/v1.0.0/deployments/helm-charts/wso2-amp-api-platform-gateway-extension) | API Platform Gateway Helm chart (includes gateway config, bootstrap, CR) |
+| [wso2-amp-api-platform-gateway-extension](https://github.com/wso2/agent-manager/tree/amp/v1.0.0/deployments/helm-charts/wso2-amp-api-platform-gateway-extension) | Choreo AI Gateway Helm chart (includes gateway config, bootstrap, CR) |
 | [otel-collector-rest-api.yaml](https://raw.githubusercontent.com/wso2/agent-manager/amp/v1.0.0/deployments/values/otel-collector-rest-api.yaml) | OTel Collector REST API resource |

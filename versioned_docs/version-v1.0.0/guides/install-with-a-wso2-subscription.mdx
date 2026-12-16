@@ -1,11 +1,11 @@
 ---
 sidebar_position: 5
-description: Install the WSO2-supported build of Agent Manager from registry.wso2.com with the registry credentials WSO2 sends for a subscription or an evaluation.
+description: Install the Choreo Labs-supported build of Agent Manager from registry.wso2.com with the registry credentials for your subscription or evaluation.
 ---
 
-# Install with a WSO2 Subscription
+# Install with a Choreo Labs Subscription
 
-A WSO2 subscription, or an evaluation of one, gives you the WSO2-supported build of WSO2 Agent Manager. It is the same platform as the community release, with updates that carry fixes on top of the release. Its Helm charts and images are published to `registry.wso2.com` and signed by WSO2. You install it with the [k3d](./on-k3d.mdx) or [On Your Environment](./on-your-environment.mdx) guide, using the changes on this page.
+A Choreo Labs subscription, or an evaluation of one, gives you the Choreo Labs-supported build of Choreo Agent Manager. It is the same platform as the community release, with updates that carry fixes on top of the release. Its Helm charts and images are published to `registry.wso2.com` and signed by Choreo Labs. You install it with the [k3d](./on-k3d.mdx) or [On Your Environment](./on-your-environment.mdx) guide, using the changes on this page.
 
 ## Get Your Registry Credentials
 
@@ -13,17 +13,17 @@ How you get registry credentials depends on how you obtained Agent Manager.
 
 ### Evaluation
 
-When you download Agent Manager from the WSO2 website for evaluation, WSO2 emails you registry credentials: a username and a token. Wherever a command shows `<project>`, use `wso2-agent-manager-evaluations`.
+When you download Agent Manager from the Choreo Labs website for evaluation, Choreo Labs emails you registry credentials: a username and a token. Wherever a command shows `<project>`, use `wso2-agent-manager-evaluations`.
 
 ### Subscription
 
-With a WSO2 subscription, get your registry credentials from the WSO2 Customer Portal, under **Settings** → **Registry Tokens**. See [Registry Token Management](https://updates.docs.wso2.com/en/latest/updates/registry-token-management/) for how to create and manage them. Wherever a command shows `<project>`, use `wso2-agent-manager`.
+With a Choreo Labs subscription, get your registry credentials from the Choreo Labs Customer Portal, under **Settings** → **Registry Tokens**. See [Registry Token Management](https://updates.docs.wso2.com/en/latest/updates/registry-token-management/) for how to create and manage them. Wherever a command shows `<project>`, use `wso2-agent-manager`.
 
 The rest of this page calls the username and token your registry credentials.
 
 ## What Changes From the Community Install
 
-| | Community | WSO2 subscription |
+| | Community | Choreo Labs subscription |
 |---|---|---|
 | Helm charts | `oci://ghcr.io/wso2/<chart>` | `oci://registry.wso2.com/<project>/helm-charts/<chart>` |
 | Agent Manager images | `ghcr.io/wso2/<image>` | `registry.wso2.com/<project>/<image>` |
@@ -33,7 +33,7 @@ The rest of this page calls the username and token your registry credentials.
 
 The charts on the registry already point at its images, and they reference an image pull secret named `wso2-registry-credentials`. The `helm install` commands in the guides therefore stay the same. Only the Agent Manager images move. The instrumentation image (`amp-python-instrumentation-provider`) and third-party images, such as OpenChoreo, ThunderID, and cert-manager, still come from their public registries.
 
-WSO2 publishes the 1.0.0 release to the registry, followed by updates to it. The release is version `1.0.0`, and update N is version `1.0.0-u<N>`. For example, update 2 is `1.0.0-u2`, with chart version `1.0.0-u2` and image tag `1.0.0.2`. This page calls either one your version. Install the newest published version, unless WSO2 asks you to install a particular one.
+Choreo Labs publishes the 1.0.0 release to the registry, followed by updates to it. The release is version `1.0.0`, and update N is version `1.0.0-u<N>`. For example, update 2 is `1.0.0-u2`, with chart version `1.0.0-u2` and image tag `1.0.0.2`. This page calls either one your version. Install the newest published version, unless Choreo Labs asks you to install a particular one.
 
 :::note Always name the version
 Helm treats an update such as `1.0.0-u2` as a pre-release of `1.0.0`, so it ranks every update below the release. `helm install` and `helm upgrade` without `--version`, and version ranges in tools such as Argo CD or Flux, therefore resolve to `1.0.0` and never to an update. Pass the exact version every time.
@@ -68,7 +68,7 @@ Run the subscription installer. It installs the newest published version:
 curl -fsSL https://github.com/wso2/agent-manager/releases/download/amp/v1.0.0/k3d-install-subscription.sh | bash -s -- --project <project>
 ```
 
-To install a particular version, such as one WSO2 asked you to use, add `--version`:
+To install a particular version, such as one Choreo Labs asked you to use, add `--version`:
 
 ```bash
 curl -fsSL https://github.com/wso2/agent-manager/releases/download/amp/v1.0.0/k3d-install-subscription.sh | bash -s -- --project <project> --version 1.0.0-u2
@@ -93,14 +93,14 @@ When the install finishes, it prints the Console URL, the admin sign-in, and the
 
 ### Guided Install
 
-Follow the [k3d guide](./on-k3d.mdx) and select the **WSO2 Subscription** tab where it appears:
+Follow the [k3d guide](./on-k3d.mdx) and select the **Choreo Labs Subscription** tab where it appears:
 
 - **Step 5: Configuration Variables** sets the chart version and registry, and signs Helm in to `registry.wso2.com`.
 - **Phase 2** creates the `wso2-registry-credentials` pull secret before Agent Manager is installed.
 
 ## Install on Your Environment
 
-Follow the [On Your Environment](./on-your-environment.mdx) guide and select the **WSO2 Subscription** tab where it appears:
+Follow the [On Your Environment](./on-your-environment.mdx) guide and select the **Choreo Labs Subscription** tab where it appears:
 
 - **Plan Your Deployment** sets the chart version and registry, and signs Helm in to `registry.wso2.com`.
 - **Phase 2** creates the `wso2-registry-credentials` pull secret before Agent Manager is installed.
@@ -142,7 +142,7 @@ helm list -n wso2-amp
 
 ## Verify Image Signatures (Optional)
 
-WSO2 signs every Agent Manager image and Helm chart in the registry with [cosign](https://docs.sigstore.dev/cosign/). To verify one, save the WSO2 public key as `cosign.pub`:
+Choreo Labs signs every Agent Manager image and Helm chart in the registry with [cosign](https://docs.sigstore.dev/cosign/). To verify one, save the Choreo Labs public key as `cosign.pub`:
 
 ```text
 -----BEGIN PUBLIC KEY-----
@@ -168,13 +168,13 @@ cosign verify --key cosign.pub registry.wso2.com/<project>/helm-charts/wso2-agen
 
 Use the image tag and chart version of your version from [What Changes From the Community Install](#what-changes-from-the-community-install). For update 2, they are `1.0.0.2` and `1.0.0-u2`.
 
-A valid signature prints the verified claims for the image or chart. An error means the artifact was not signed by WSO2 or has changed since it was signed.
+A valid signature prints the verified claims for the image or chart. An error means the artifact was not signed by Choreo Labs or has changed since it was signed.
 
 ## Troubleshooting
 
 ### Helm Fails With 401 Unauthorized
 
-Helm is not signed in to `registry.wso2.com`. Run the `helm registry login` command from the **WSO2 Subscription** tab again, and check your [registry credentials](#get-your-registry-credentials).
+Helm is not signed in to `registry.wso2.com`. Run the `helm registry login` command from the **Choreo Labs Subscription** tab again, and check your [registry credentials](#get-your-registry-credentials).
 
 ### Agent Manager Pods Stay in ImagePullBackOff
 

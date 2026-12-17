@@ -71,7 +71,7 @@ curl -X DELETE "https://<agent-manager-host>/api/v1/subscription-plans/gold" \
   -H "Authorization: Bearer <token>"
 ```
 
-- `204`: the plan is deleted, and the organization's gateways are told to drop it.
+- `200`: the plan is deleted, and the organization's gateways are told to drop it. The response is the plan as it was when it was deleted.
 - `409 SUBSCRIPTION_PLAN_IN_USE`: something uses the plan, so it is kept. Deprecate it instead.
 
 ## Plans from a developer portal

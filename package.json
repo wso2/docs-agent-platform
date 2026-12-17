@@ -92,52 +92,52 @@
       "postcss-selector-parser": "^6.1.6"
     },
     "css-loader": {
-      "postcss-selector-parser": "^7.1.4"
+      "postcss-selector-parser": "^7.1.8"
     },
     "@csstools/postcss-cascade-layers": {
-      "postcss-selector-parser": "^7.1.4"
+      "postcss-selector-parser": "^7.1.8"
     },
     "@csstools/postcss-is-pseudo-class": {
-      "postcss-selector-parser": "^7.1.4"
+      "postcss-selector-parser": "^7.1.8"
     },
     "@csstools/postcss-scope-pseudo-class": {
-      "postcss-selector-parser": "^7.1.4"
+      "postcss-selector-parser": "^7.1.8"
     },
     "@csstools/selector-specificity": {
-      "postcss-selector-parser": "^7.1.4"
+      "postcss-selector-parser": "^7.1.8"
     },
     "@csstools/selector-resolve-nested": {
-      "postcss-selector-parser": "^7.1.4"
+      "postcss-selector-parser": "^7.1.8"
     },
     "css-blank-pseudo": {
-      "postcss-selector-parser": "^7.1.4"
+      "postcss-selector-parser": "^7.1.8"
     },
     "css-has-pseudo": {
-      "postcss-selector-parser": "^7.1.4"
+      "postcss-selector-parser": "^7.1.8"
     },
     "postcss-attribute-case-insensitive": {
-      "postcss-selector-parser": "^7.1.4"
+      "postcss-selector-parser": "^7.1.8"
     },
     "postcss-custom-selectors": {
-      "postcss-selector-parser": "^7.1.4"
+      "postcss-selector-parser": "^7.1.8"
     },
     "postcss-dir-pseudo-class": {
-      "postcss-selector-parser": "^7.1.4"
+      "postcss-selector-parser": "^7.1.8"
     },
     "postcss-focus-visible": {
-      "postcss-selector-parser": "^7.1.4"
+      "postcss-selector-parser": "^7.1.8"
     },
     "postcss-focus-within": {
-      "postcss-selector-parser": "^7.1.4"
+      "postcss-selector-parser": "^7.1.8"
     },
     "postcss-nesting": {
-      "postcss-selector-parser": "^7.1.4"
+      "postcss-selector-parser": "^7.1.8"
     },
     "postcss-pseudo-class-any-link": {
-      "postcss-selector-parser": "^7.1.4"
+      "postcss-selector-parser": "^7.1.8"
     },
     "postcss-selector-not": {
-      "postcss-selector-parser": "^7.1.4"
+      "postcss-selector-parser": "^7.1.8"
     },
     "proxy-addr": "^2.0.8",
     "compression": "^1.8.2",
@@ -152,6 +152,13 @@
     "websocket-driver": "^0.8.3",
     "websocket-extensions": "^0.2.0",
     "cross-spawn": "^7.1.2",
-    "http-proxy-middleware@2": "^2.0.12"
+    "http-proxy-middleware@2": "^2.0.12",
+    "domutils": "^4.1.0",
+    "css-what": "^8.1.0",
+    "es-toolkit": "^1.53.1",
+    "terser": "^5.51.3",
+    "hast-util-raw": {
+      "parse5": "^8.1.1"
+    }
   }
 }

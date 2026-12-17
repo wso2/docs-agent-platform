@@ -1,0 +1,97 @@
+---
+title: AI & Agent Control Plane CI/CD overview
+description: Manage AI & Agent Control Plane artifacts such as LLM providers, App LLM proxies, and MCP proxies through a Git-based CI/CD workflow.
+type: concept
+sidebar_label: Overview
+sidebar_position: 1
+---
+
+AI & Agent Control Plane CI/CD lets you manage AI & Agent Control Plane artifacts as version-controlled project files. You apply those files to the AI & Agent Control Plane with the `ap` CLI. This gives platform teams a repeatable way to create, update, review, and promote AI artifacts without relying only on manual UI changes.
+
+You can use this flow for:
+
+- **Large language model (LLM) providers**—reusable connections to model providers such as OpenAI, Anthropic, Azure OpenAI, Gemini, and Mistral AI
+- **App LLM proxies**—application-facing proxy endpoints with their own security, guardrails, policies, and provider reference
+- **Model Context Protocol (MCP) proxies**—managed proxy endpoints for upstream MCP servers
+
+## How the CI/CD flow works
+
+In a CI/CD workflow, a project in source control is the source of truth. The project contains declarative files that describe the AI & Agent Control Plane artifact and the runtime behavior expected by the gateway.
+
+The high-level flow is:
+
+1. Start the AI Gateway with control-plane deployment synchronization disabled.
+2. Configure the gateway and AI & Agent Control Plane connections in the `ap` CLI.
+3. Create or update an API Management project.
+4. Commit `metadata.yaml`, `runtime.yaml`, and `definition.yaml` to source control.
+5. Validate the AI & Agent Control Plane artifact with `ap ai-workspace build`.
+6. Apply the artifact to AI & Agent Control Plane with `ap ai-workspace apply`.
+7. Deploy the runtime artifact to a gateway with `ap gateway apply -f runtime.yaml` so the declarative runtime changes are propagated to the gateway.
+
+The AI & Agent Control Plane and the gateway runtime don't depend on each other during artifact application. Each operation in the flow runs synchronously from the project files, without relying on output from another service or on asynchronous synchronization. AI & Agent Control Plane stores the artifact and its intended gateway associations, while the gateway runtime receives runtime artifacts through `ap gateway apply`.
+
+For this declarative flow, start the AI Gateway with deployment synchronization disabled, so the gateway doesn't synchronize deployed artifacts back to AI & Agent Control Plane:
+
+```toml
+[controller.controlplane]
+deployment_sync_enabled = false
+```
+
+## Project files
+
+An AI & Agent Control Plane CI/CD project uses the same project file model as other API Platform CLI workflows.
+
+| File | Purpose |
+|------|---------|
+| `metadata.yaml` | Defines the artifact identity and display metadata. For AI & Agent Control Plane artifacts, it can also include `spec.associatedGateways`. |
+| `runtime.yaml` | Defines the runtime behavior, such as context, provider reference, upstream configuration, security, and policies. Running `ap gateway apply -f runtime.yaml` applies this runtime configuration and the artifact to the gateway. |
+| `definition.yaml` | Defines the OpenAPI or MCP capability definition used when building the AI & Agent Control Plane payload. This file is required for all supported AI & Agent Control Plane artifact types. |
+| `.api-platform/config.yaml` | Stores project-level CLI configuration, including the AI & Agent Control Plane file paths used during build and apply. |
+
+## Supported artifact types
+
+The CLI validates that the artifact kind in `metadata.yaml` matches the kind in `runtime.yaml`.
+
+| Artifact | `metadata.yaml` kind | `runtime.yaml` kind |
+|----------|----------------------|---------------------|
+| LLM provider | `LlmProviderMetadata` | `LlmProvider` |
+| App LLM proxy | `LlmProxyMetadata` | `LlmProxy` |
+| MCP proxy | `McpMetadata` | `Mcp` |
+
+## Gateway associations
+
+Use `spec.associatedGateways` in `metadata.yaml` to record the gateways an AI & Agent Control Plane artifact is intended to run on.
+
+```yaml
+kind: LlmProxyMetadata
+metadata:
+  name: customer-support-proxy
+spec:
+  displayName: Customer Support Proxy
+  version: v1.0
+  associatedGateways:
+    - id: gw-dev
+      configurations:
+        host: dev-gateway.example.com
+    - id: gw-prod
+      configurations:
+        host: prod-gateway.example.com
+```
+
+AI & Agent Control Plane persists these associations during create and update operations and returns them in artifact list and detail responses. The association records the intended gateway targets; it doesn't create gateway deployment records by itself.
+
+AI & Agent Control Plane validates gateway associations within the organization context of the authenticated user. You can't associate a gateway from another organization with the artifact.
+
+## Benefits of the CI/CD flow
+
+- **Git-based lifecycle**—Review, version, and promote AI & Agent Control Plane artifacts through pull requests.
+- **Repeatable deployments**—Apply the same project files across environments using pipeline variables.
+- **Reduced drift**—Keep UI-managed artifacts aligned with the project files used by CI/CD.
+- **One model across artifact types**—Use the same build and apply model for every supported API Management artifact type.
+
+## Next steps
+
+- [Configure an AI & Agent Control Plane CI/CD workflow](./configure-ci-cd-workflow.mdx): build and apply an AI & Agent Control Plane artifact with the `ap` CLI
+- [Configure an LLM provider](../llm-providers/configure-provider.mdx): create a provider from the AI Workspace UI
+- [Configure an App LLM proxy](../llm-proxies/configure-proxy.mdx): create an App LLM proxy from the AI Workspace UI
+- [Configure an MCP proxy](../mcp-proxies/configure-proxy.mdx): create an MCP proxy from the AI Workspace UI

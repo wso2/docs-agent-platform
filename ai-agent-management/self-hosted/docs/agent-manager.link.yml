@@ -1,0 +1,10 @@
+# AI & Agent Management Self-hosted's sidebar, in wso2-enterprise/choreolabs-docs#121
+# point 4's order: each line a
+# declared sub Doc space (agent-manager, ai-agent-control-plane, ai-gateway) or a
+# link to API Management's API Portal & AI Hub. Cloud declares none.
+label: Agent Manager
+href: docs:agent-manager
+position: 1
+editions: self-hosted
+icon: octicons/hubot-16
+divider: true

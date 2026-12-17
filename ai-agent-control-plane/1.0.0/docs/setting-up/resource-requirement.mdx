@@ -1,0 +1,24 @@
+---
+title: Minimum resource requirements
+description: Baseline CPU and memory requirements for AI & Agent Control Plane setup and production planning.
+type: reference
+sidebar_position: 2
+---
+
+Use these values as the minimum baseline when you plan AI & Agent Control Plane capacity.
+
+## Minimum baseline for Kubernetes
+
+The high-availability guide provides these baseline requests and limits.
+
+| Component | CPU request | Memory request | CPU limit | Memory limit |
+|---|---:|---:|---:|---:|
+| Platform API | `250m` | `256Mi` | `500m` | `512Mi` |
+| AI & Agent Control Plane UI | `100m` | `128Mi` | `500m` | `256Mi` |
+
+For high availability, keep two or more replicas of both components.
+
+## Related
+
+- [Run in high availability](../production/production-readiness/high-availability.mdx)
+- [Get started with AI & Agent Control Plane](../getting-started.mdx)

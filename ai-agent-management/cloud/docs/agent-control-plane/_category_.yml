@@ -1,0 +1,5 @@
+label: Agent Control Plane
+position: 3
+customProps:
+  icon: octicons/project-roadmap-16
+  divider: true

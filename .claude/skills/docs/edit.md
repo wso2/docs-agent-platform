@@ -65,16 +65,24 @@ Ask both in one message if both apply.
 
 Do not add a diagram just because one could exist. If you think one would help and the user did not ask, ask first, naming the type (sequence, flowchart, architecture) and why. When drawing one, use a fenced ` ```mermaid ` block and no per-diagram color overrides, and make every label match the terms used in the prose.
 
-### Versions
+### Editions and versions
 
-After editing a page in `docs/`, check whether the same page exists in `versioned_docs/` and whether the change applies there:
+Each Edition folder is one Edition, so its pages show only in that Edition: Cloud's in `ai-agent-management/cloud/`, each Self-hosted version's in `agent-manager/<version>/`. Before writing, decide which Editions the content applies to, using the source (`source.md` → Step 2), and write it in those Edition folders only. No Edition markers are needed; do not write "on Cloud" or "in self-hosted deployments" where the folder already says it. Check each changed Edition with `wso2-docs preview <edition>`.
+
+A Self-hosted version folder describes the product at its release, so its version number is written as it is (`1.0.0`, `amp/v1.0.0`).
+
+A feature that is in no Self-hosted release yet has no folder of its own: the next version is a new Edition folder (`agent-manager/<version>/` with its `edition.yaml`, listed in `agent-manager/docspace.yaml`), made when that version is released. Ask the user before creating one.
+
+### Released versions
+
+After editing a page in one Edition folder, check whether the same page exists in the other Edition folders and whether the change applies there:
 
 ```bash
-ls versioned_docs/*/{same-relative-path} 2>/dev/null
+ls ai-agent-management/cloud/docs/{same-relative-path} agent-manager/*/docs/{same-relative-path} 2>/dev/null
 ```
 
-Released snapshots describe the product at their tag. Only carry a change into a snapshot when it fixes something that was also wrong at that release (verify against the tag, per `source.md`), and ask before editing any snapshot.
+Each version folder describes the product at its tag. Only carry a change to a version folder when it fixes something that was also wrong at that release (verify against the tag, per `source.md`), and ask before editing one.
 
 ## Step 5: Report
 
-List what you wrote, the evidence behind each claim, any open questions or placeholders left, and whether versioned copies need the same change. Suggest `review.md` before the PR.
+List what you wrote, the evidence behind each claim, the Edition folders you changed, any open questions or placeholders left, and whether other Edition folders need the same change. Suggest `review.md` before the PR.

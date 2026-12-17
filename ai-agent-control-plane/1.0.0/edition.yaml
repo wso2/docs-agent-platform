@@ -1,0 +1,8 @@
+# AI & Agent Control Plane 1.0.0.
+# Written by tools/rebuild/edition-folders.mjs (Edition layout: folders).
+schemaVersion: 1
+docSpace: ai-agent-control-plane
+id: 1.0.0
+name: AI & Agent Control Plane 1.0.0
+variables:
+  productName: WSO2 AI Workspace

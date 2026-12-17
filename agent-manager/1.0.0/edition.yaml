@@ -1,0 +1,9 @@
+# Agent Manager 1.0.0.
+# Written by tools/rebuild/edition-folders.mjs (Edition layout: folders).
+schemaVersion: 1
+docSpace: agent-manager
+id: 1.0.0
+name: Agent Manager 1.0.0
+variables:
+  productName: WSO2 Agent Manager
+  releaseVersion: 1.0.0

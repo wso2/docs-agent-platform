@@ -1,0 +1,8 @@
+# Page moves of AI & Agent Control Plane (from → to, paths under docs/ without the extension).
+# The script tools/onboard-mkdocs/convert-api-platform.mjs adds a move when a page it wrote
+# moves; the old wso2.com/api-platform/docs addresses are mapped in the workspace's
+# api-platform-redirects.json, not here (the model's ticket 09).
+moves:
+  - from: overview
+    to: ''
+legacy: []

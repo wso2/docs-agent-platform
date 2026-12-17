@@ -1,0 +1,19 @@
+# Doc space manifest of AI & Agent Control Plane (schemas/docspace.schema.json in the Platform).
+# Written once by tools/onboard-mkdocs/convert-api-platform.mjs.
+# AI Workspace (ai-workspace) until it was renamed and made a sub Doc space of
+# AI & Agent Management. Converted from wso2/docs-api-platform
+# (en/docs/ai-workspace/ on main and unified-main-common).
+schemaVersion: 1
+slug: ai-agent-control-plane
+displayName: AI & Agent Control Plane
+formerNames: [AI Workspace]
+in: ai-agent-management
+home: agent-platform
+owners:
+  team: api-management-docs
+repo: hevayo/docs-agent-platform
+editLinks: false
+issues:
+  repo: wso2/docs-api-platform
+editions:
+  - id: 1.0.0

@@ -1,0 +1,5 @@
+label: Guides
+position: 6
+customProps:
+  icon: octicons/book-16
+  divider: true

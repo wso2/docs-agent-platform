@@ -1,0 +1,24 @@
+# Doc space manifest (schemas/docspace.schema.json in the Platform).
+# Agent Manager's released versions, a sub Doc space of AI & Agent Management
+# (they were Agent Management's Self-hosted Editions): docs-agent-platform
+# cloud-v2-dev, version-v2026.11.0 and version-v1.0.0.
+schemaVersion: 1
+slug: agent-manager
+displayName: Agent Manager
+in: ai-agent-management
+home: agent-platform
+owners:
+  team: agent-platform-docs
+repo: hevayo/docs-agent-platform
+editLinks: true
+issues:
+  repo: wso2/docs-agent-platform
+editions:
+  - id: 2026.11.0
+  - id: 1.0.0
+latest: 1.0.0
+notices:
+  - editions:
+      - 2026.11.0
+    level: info
+    text: Agent Manager 2026.11.0 is a short-term support (STS) release. For long-term support, use Agent Manager 1.0.0.

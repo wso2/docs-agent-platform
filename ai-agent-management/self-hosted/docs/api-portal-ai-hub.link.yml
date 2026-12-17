@@ -1,0 +1,8 @@
+# API Management's sub Doc space (#121 point 4: "linked to API Portal & AI Hub
+# self hosted section in API Management docs"): a link, opening it there.
+label: API Portal & AI Hub
+href: docs:api-portal-ai-hub
+position: 4
+editions: self-hosted
+icon: octicons/book-16
+divider: true

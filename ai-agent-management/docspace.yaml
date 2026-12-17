@@ -1,0 +1,28 @@
+# Doc space manifest (schemas/docspace.schema.json in the Platform).
+# AI & Agent Management (wso2-enterprise/choreolabs-docs#121): the
+# Category-level Doc space, Cloud
+# (docs-agent-platform cloud-v2-dev, version-cloud-v2) and an unversioned
+# Self-hosted whose sidebar lines are its sub Doc spaces. Agent Management
+# (agent-management) until 2026-11-29, when Agent Manager's versions became the
+# sub Doc space agent-manager.
+schemaVersion: 1
+slug: ai-agent-management
+displayName: AI & Agent Management
+formerNames: [Agent Management]
+home: agent-platform
+owners:
+  team: agent-platform-docs
+repo: hevayo/docs-agent-platform
+editLinks: true
+issues:
+  repo: wso2/docs-agent-platform
+editions:
+  - id: cloud
+  - id: self-hosted
+# In AI & Agent Management Self-hosted's sidebar order (its link files declare
+# the lines, decision 4). AI Gateway and AI & Agent Control Plane are copied
+# from wso2/docs-api-platform by the recipe (decision 2).
+subDocSpaces:
+  - agent-manager
+  - ai-agent-control-plane
+  - ai-gateway

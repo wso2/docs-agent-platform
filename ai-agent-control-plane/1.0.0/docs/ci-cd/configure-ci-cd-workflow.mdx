@@ -1,0 +1,506 @@
+---
+title: Configure an AI & Agent Control Plane CI/CD workflow
+description: Use the ap CLI to validate and apply AI & Agent Control Plane artifacts such as LLM providers, App LLM proxies, and MCP proxies from project files.
+type: how-to
+sidebar_label: Configure CI/CD Workflow
+sidebar_position: 2
+---
+
+import Tabs from '@theme/Tabs';
+import TabItem from '@theme/TabItem';
+
+This guide shows how to validate and apply AI & Agent Control Plane artifacts from project files using the `ap` CLI. Use this workflow when you want **LLM providers**, **App LLM proxies**, or **MCP proxies** to be reviewed, versioned, and promoted through a Git-based release process.
+
+## Prerequisites
+
+:::info[Before you begin]
+- Install the `ap` CLI and make it available on your `PATH`.
+- Configure access to the target AI & Agent Control Plane.
+- Configure access to the target gateway.
+- Start the target AI Gateway with deployment synchronization disabled.
+- For App LLM proxy and MCP proxy artifacts, get the API Management project ID that the artifact belongs to.
+- Keep secrets out of project files. Use platform-managed secrets or environment variables supported by the CLI.
+:::
+
+## Configure the AI & Agent Control Plane connection {#configure-the-ai-agent-control-plane-connection}
+
+Add the AI & Agent Control Plane connection once, then set it as the active workspace for later commands.
+
+<Tabs groupId="tabs">
+<TabItem value="template" label="Template">
+
+```bash
+ap ai-workspace add \
+  --display-name <workspace-name> \
+  --server <ai-workspace-url> \
+  --auth <basic|oauth|api-key>
+
+ap ai-workspace use --display-name <workspace-name>
+```
+
+</TabItem>
+<TabItem value="example" label="Example">
+
+```bash
+ap ai-workspace add \
+  --display-name dev-aiws \
+  --server https://ai-workspace.example.com \
+  --auth oauth
+
+ap ai-workspace use --display-name dev-aiws
+```
+
+</TabItem>
+</Tabs>
+
+The AI & Agent Control Plane CLI supports `basic`, `oauth`, and `api-key` authentication. Environment variables override credentials stored in the CLI configuration.
+
+| Auth type | Environment variables |
+|-----------|-----------------------|
+| `basic` | `WSO2AP_AIWORKSPACE_USERNAME`, `WSO2AP_AIWORKSPACE_PASSWORD` |
+| `oauth` | `WSO2AP_AIWORKSPACE_TOKEN` |
+| `api-key` | `WSO2AP_AIWORKSPACE_API_KEY` |
+
+## Configure the gateway connection
+
+Configure and select the gateway connection.
+
+<Tabs groupId="tabs">
+<TabItem value="template" label="Template">
+
+```bash
+ap gateway add \
+  --display-name <gateway-name> \
+  --server <gateway-url>
+
+ap gateway use --display-name <gateway-name>
+```
+
+</TabItem>
+<TabItem value="example" label="Example">
+
+```bash
+ap gateway add \
+  --display-name dev-gw \
+  --server https://gateway.example.com
+
+ap gateway use --display-name dev-gw
+```
+
+</TabItem>
+</Tabs>
+
+## Start the gateway for declarative CI/CD
+
+When using this CI/CD flow, start the AI Gateway with control-plane deployment synchronization disabled.
+
+```toml
+[controller.controlplane]
+deployment_sync_enabled = false
+```
+
+In **declarative CI/CD**, the AI & Agent Control Plane artifact operation and the gateway runtime operation run **independently of each other**. Both read from the same project files. Each operation runs **synchronously**. Neither one relies on output from another service or on **asynchronous gateway-to-control-plane synchronization**. Disabling deployment synchronization keeps the gateway from synchronizing deployed artifacts back to AI & Agent Control Plane while CI/CD owns the artifact lifecycle.
+
+## Create or update the project
+
+Create a project if you don't already have one.
+
+<Tabs groupId="tabs">
+<TabItem value="template" label="Template">
+
+```bash
+ap project init \
+  --display-name <artifact-name> \
+  --type <artifact-type> \
+  --version <version> \
+  --context <context-path>
+
+cd <artifact-name>
+```
+
+</TabItem>
+<TabItem value="example" label="Example">
+
+```bash
+ap project init \
+  --display-name wso2-claude-proxy \
+  --type LLM-Proxy \
+  --version v1.0 \
+  --context /customer-support
+
+cd wso2-claude-proxy
+```
+
+</TabItem>
+</Tabs>
+
+The project contains the files used by the AI & Agent Control Plane build and apply commands.
+
+```text
+wso2-claude-proxy/
+|-- metadata.yaml
+|-- runtime.yaml
+|-- definition.yaml
+|-- docs/
+|-- tests/
+`-- .api-platform/
+    `-- config.yaml
+```
+
+## Author the AI & Agent Control Plane artifact {#author-the-ai-agent-control-plane-artifact}
+
+Update `metadata.yaml`, `runtime.yaml`, and `definition.yaml` for the AI & Agent Control Plane artifact you want to publish.
+
+The artifact kind in `metadata.yaml` must match the artifact kind in `runtime.yaml` after the `Metadata` suffix is removed.
+
+| Artifact | `metadata.yaml` kind | `runtime.yaml` kind |
+|----------|----------------------|---------------------|
+| LLM provider | `LlmProviderMetadata` | `LlmProvider` |
+| App LLM proxy | `LlmProxyMetadata` | `LlmProxy` |
+| MCP proxy | `McpMetadata` | `Mcp` |
+
+For example, an App LLM proxy can define its metadata and intended gateways in `metadata.yaml`.
+
+```yaml
+kind: LlmProxyMetadata
+metadata:
+  name: wso2-claude-proxy
+spec:
+  displayName: Customer Support Proxy
+  version: v1.0
+  associatedGateways:
+    - id: gw-dev
+      configurations:
+        host: dev-gateway.example.com
+```
+
+The corresponding `runtime.yaml` uses the same artifact name and the matching runtime kind.
+
+```yaml
+kind: LlmProxy
+metadata:
+  name: wso2-claude-proxy
+spec:
+  context: /wso2-claude-proxy
+  description: Proxy endpoint for the customer support assistant.
+  provider:
+    id: openai-provider
+```
+
+Add the OpenAPI or MCP capability definition to `definition.yaml`. The AI & Agent Control Plane build requires this file for all supported artifact types.
+
+## Validate the artifact
+
+Run `ap ai-workspace build` to validate the project files. If you run the command from the project root, you can omit `-f`.
+
+<Tabs groupId="tabs">
+<TabItem value="template" label="Template">
+
+```bash
+# From the project root
+ap ai-workspace build
+
+# From another directory
+ap ai-workspace build -f <project-directory>
+```
+
+</TabItem>
+<TabItem value="example" label="Example">
+
+```bash
+# From the project root
+ap ai-workspace build
+
+# From another directory
+ap ai-workspace build -f /path/to/wso2-claude-proxy
+```
+
+</TabItem>
+</Tabs>
+
+The build command validates that:
+
+- `metadata.yaml`, `runtime.yaml`, and `definition.yaml` are available
+- the metadata and runtime kinds match
+- the metadata names match
+- all configured paths remain inside the project directory
+
+## Deploy the runtime artifact to a gateway
+
+Apply `runtime.yaml` to the selected gateway so the runtime changes described in the project files are propagated to the gateway in a declarative manner.
+
+<Tabs groupId="tabs">
+<TabItem value="template" label="Template">
+
+```bash
+ap gateway apply -f <project-directory>/runtime.yaml
+```
+
+</TabItem>
+<TabItem value="example" label="Example">
+
+```bash
+ap gateway apply -f /path/to/wso2-claude-proxy/runtime.yaml
+```
+
+</TabItem>
+</Tabs>
+
+This deploys or updates the runtime artifact on the active gateway. The AI & Agent Control Plane apply step is separate and can be run before or after the gateway apply step in the same pipeline, depending on how you structure promotion for the environment.
+
+## Apply the artifact to AI & Agent Control Plane {#apply-the-artifact-to-ai-agent-control-plane}
+
+Run `ap ai-workspace apply` from the project root, or pass the project directory with `-f`.
+
+For LLM providers:
+
+<Tabs groupId="tabs">
+<TabItem value="template" label="Template">
+
+```bash
+# From the project root
+ap ai-workspace apply
+
+# From another directory
+ap ai-workspace apply -f <project-directory>
+```
+
+</TabItem>
+<TabItem value="example" label="Example">
+
+```bash
+# From the project root
+ap ai-workspace apply
+
+# From another directory
+ap ai-workspace apply -f /path/to/openai-provider
+```
+
+</TabItem>
+</Tabs>
+
+For App LLM proxies and MCP proxies, include the project ID.
+
+<Tabs groupId="tabs">
+<TabItem value="template" label="Template">
+
+```bash
+# From the project root
+ap ai-workspace apply --project-id <project-id>
+
+# From another directory
+ap ai-workspace apply \
+  -f <project-directory> \
+  --project-id <project-id>
+```
+
+</TabItem>
+<TabItem value="example" label="Example">
+
+```bash
+# From the project root
+ap ai-workspace apply --project-id customer-support-project
+
+# From another directory
+ap ai-workspace apply \
+  -f /path/to/wso2-claude-proxy \
+  --project-id customer-support-project
+```
+
+</TabItem>
+</Tabs>
+
+The apply command validates the project, builds the request payload in memory, and creates or updates the artifact in AI & Agent Control Plane.
+
+| Runtime kind | AI & Agent Control Plane endpoint |
+|--------------|-----------------------|
+| `LlmProvider` | `/llm-providers` |
+| `LlmProxy` | `/llm-proxies` |
+| `Mcp` | `/mcp-proxies` |
+
+Create and update use the same command. If an artifact with the same `metadata.name` already exists, `apply` updates it. Otherwise, it creates a new artifact.
+
+## Use environment-specific values
+
+Use `ENV_CLI_` placeholders for values that differ between environments, such as upstream URLs, hosts, model names, or project IDs.
+
+```yaml
+spec:
+  upstream:
+    url: ${ENV_CLI_UPSTREAM_URL}
+```
+
+Provide the values with an env file during apply.
+
+<Tabs groupId="tabs">
+<TabItem value="template" label="Template">
+
+```bash
+ap ai-workspace apply \
+  --env-file <env-file-path> \
+  --project-id <project-id>
+```
+
+</TabItem>
+<TabItem value="example" label="Example">
+
+```bash
+ap ai-workspace apply \
+  --env-file ./values.env \
+  --project-id customer-support-project
+```
+
+</TabItem>
+</Tabs>
+
+For `ap ai-workspace apply`, the CLI resolves placeholders from the file passed with `--env-file`, the project's `.env` file, or the process environment. Apply fails if a referenced placeholder has no value.
+
+`ap gateway apply` takes a single `runtime.yaml` rather than a project directory, and the examples in this guide pass no env file to it. Run `ap gateway apply --help` for the placeholder options your CLI version supports. If it offers none, resolve the placeholders in `runtime.yaml` in your pipeline before the apply step, so the gateway receives a file with no unresolved `ENV_CLI_` references.
+
+:::warning[Don't store secrets in project files]
+`ENV_CLI_` placeholders are intended for environment-specific configuration values that are sent to AI & Agent Control Plane. Don't use them for API keys, tokens, or other secrets. Use platform-managed secrets for sensitive values.
+:::
+
+## Example pipeline
+
+The following example validates an App LLM proxy or MCP proxy project, applies the runtime artifact to the selected gateway, and applies the AI & Agent Control Plane artifact to the selected workspace.
+
+<Tabs groupId="tabs">
+<TabItem value="template" label="Template">
+
+```bash
+ap gateway use --display-name "<gateway-name>"
+ap ai-workspace use --display-name "<ai-workspace-name>"
+
+ap ai-workspace build -f <project-directory>
+
+ap gateway apply -f <project-directory>/runtime.yaml
+
+ap ai-workspace apply \
+  -f <project-directory> \
+  --project-id <project-id> \
+  --env-file <env-file-path>
+```
+
+</TabItem>
+<TabItem value="example" label="Example">
+
+```bash
+ap gateway use --display-name "dev-gw"
+ap ai-workspace use --display-name "dev-aiws"
+
+ap ai-workspace build -f /path/to/wso2-claude-proxy
+
+ap gateway apply -f /path/to/wso2-claude-proxy/runtime.yaml
+
+ap ai-workspace apply \
+  -f /path/to/wso2-claude-proxy \
+  --project-id customer-support-project \
+  --env-file /path/to/wso2-claude-proxy/values.env
+```
+
+</TabItem>
+</Tabs>
+
+For an LLM provider project, omit `--project-id`.
+
+<Tabs groupId="tabs">
+<TabItem value="template" label="Template">
+
+```bash
+ap ai-workspace apply \
+  -f <project-directory> \
+  --env-file <env-file-path>
+```
+
+</TabItem>
+<TabItem value="example" label="Example">
+
+```bash
+ap ai-workspace apply \
+  -f /path/to/openai-provider \
+  --env-file /path/to/openai-provider/values.env
+```
+
+</TabItem>
+</Tabs>
+
+## Verify the applied artifact
+
+Use the AI & Agent Control Plane get or list commands to verify the result.
+
+<Tabs groupId="tabs">
+<TabItem value="template" label="Template">
+
+```bash
+# List LLM providers
+ap ai-workspace llm-provider list
+
+# List App LLM proxies in a project
+ap ai-workspace app-llm-proxy list --project-id <project-id>
+
+# List MCP proxies in a project
+ap ai-workspace mcp-proxy list --project-id <project-id>
+```
+
+</TabItem>
+<TabItem value="example" label="Example">
+
+```bash
+# List LLM providers
+ap ai-workspace llm-provider list
+
+# List App LLM proxies in a project
+ap ai-workspace app-llm-proxy list --project-id customer-support-project
+
+# List MCP proxies in a project
+ap ai-workspace mcp-proxy list --project-id customer-support-project
+```
+
+</TabItem>
+</Tabs>
+
+## AI & Agent Control Plane CLI commands {#ai-agent-control-plane-cli-commands}
+
+The following table summarizes the AI & Agent Control Plane commands available in the `ap` CLI.
+
+| Command | Description |
+|---------|-------------|
+| `ap ai-workspace add` | Add an AI & Agent Control Plane connection to the CLI configuration. |
+| `ap ai-workspace list` | List configured AI & Agent Control Plane connections. |
+| `ap ai-workspace remove` | Remove an AI & Agent Control Plane connection from the CLI configuration. |
+| `ap ai-workspace use` | Set the active AI & Agent Control Plane connection. |
+| `ap ai-workspace current` | Show the active AI & Agent Control Plane connection. |
+| `ap ai-workspace build` | Validate the AI & Agent Control Plane artifact files in a project. |
+| `ap ai-workspace apply` | Create or update an AI & Agent Control Plane artifact from project files. |
+| `ap ai-workspace llm-provider list` | List LLM providers in the active organization. |
+| `ap ai-workspace llm-provider get` | Get a single LLM provider by ID, or list providers when no ID is provided. |
+| `ap ai-workspace llm-provider delete` | Delete an LLM provider by ID. |
+| `ap ai-workspace app-llm-proxy list` | List App LLM proxies in a project. |
+| `ap ai-workspace app-llm-proxy get` | Get a single App LLM proxy by ID, or list proxies when no ID is provided. |
+| `ap ai-workspace app-llm-proxy delete` | Delete an App LLM proxy by ID. |
+| `ap ai-workspace mcp-proxy list` | List MCP proxies in a project. |
+| `ap ai-workspace mcp-proxy get` | Get a single MCP proxy by ID, or list proxies when no ID is provided. |
+| `ap ai-workspace mcp-proxy delete` | Delete an MCP proxy by ID. |
+
+Use `--help` with any command to view the supported flags and examples. For example:
+
+```bash
+ap ai-workspace apply --help
+ap ai-workspace app-llm-proxy list --help
+```
+
+## Recommended practices
+
+- Store the project files in source control.
+- Review changes through pull requests before applying them to shared environments.
+- Use pipeline variables for target workspace names, gateway names, project IDs, and environment-specific values.
+- Keep `metadata.yaml`, `runtime.yaml`, and `definition.yaml` aligned to avoid build failures.
+- Avoid changing the same artifact manually in the UI and through CI/CD at the same time.
+- Avoid running another synchronization path that updates the same AI & Agent Control Plane artifact while CI/CD owns it.
+
+## Next steps
+
+- [AI & Agent Control Plane CI/CD overview](./overview.mdx): how the Git-based flow works
+- [Configure an LLM provider](../llm-providers/configure-provider.mdx): create and deploy providers from the UI
+- [Manage an App LLM proxy](../llm-proxies/manage-proxy.mdx): manage an App LLM proxy after you create it

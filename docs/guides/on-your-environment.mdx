@@ -14,8 +14,8 @@ Install Agent Manager on an existing Kubernetes cluster with production settings
 Use the [Quick Start](../get-started/quick-start.mdx), the [k3d guide](./on-k3d.mdx), or the [VM guide](./on-a-vm.mdx) instead.
 :::
 
-:::info WSO2 subscription
-With a WSO2 subscription or evaluation, you install the WSO2-supported build from `registry.wso2.com`. Select the **WSO2 Subscription** tab wherever this guide shows one. See [Install with a WSO2 Subscription](./install-with-a-wso2-subscription.mdx) for how to get your registry credentials.
+:::info Choreo Labs subscription
+With a Choreo Labs subscription or evaluation, you install the Choreo Labs-supported build from `registry.wso2.com`. Select the **Choreo Labs Subscription** tab wherever this guide shows one. See [Install with a Choreo Labs Subscription](./install-with-a-wso2-subscription.mdx) for how to get your registry credentials.
 :::
 
 :::info Isolation tiers
@@ -112,7 +112,7 @@ export THUNDER_INTERNAL_URL="http://amp-thunder-extension-service.${THUNDER_NS}.
 export INSTRUMENTATION_URL="http://default-default.gateway.localhost:19080/otel"
 ```
 
-With a WSO2 subscription or evaluation, also point the charts at the registry and sign Helm in to `registry.wso2.com`:
+With a Choreo Labs subscription or evaluation, also point the charts at the registry and sign Helm in to `registry.wso2.com`:
 
 <Tabs groupId="distribution" queryString>
 <TabItem value="community" label="Community" default>
@@ -120,9 +120,9 @@ With a WSO2 subscription or evaluation, also point the charts at the registry an
 Nothing to change. The charts come from `ghcr.io/wso2`.
 
 </TabItem>
-<TabItem value="subscription" label="WSO2 Subscription">
+<TabItem value="subscription" label="Choreo Labs Subscription">
 
-Replace `<version>` and `<project>` with your values from [Install with a WSO2 Subscription](./install-with-a-wso2-subscription.mdx). The version is `0.0.0-dev` for the release, or `0.0.0-dev-u<N>` for update N. Phase 2 uses the same username and token to create the image pull secret.
+Replace `<version>` and `<project>` with your values from [Install with a Choreo Labs Subscription](./install-with-a-wso2-subscription.mdx). The version is `0.0.0-dev` for the release, or `0.0.0-dev-u<N>` for update N. Phase 2 uses the same username and token to create the image pull secret.
 
 ```bash
 export VERSION="<version>"
@@ -177,7 +177,7 @@ export OPENSEARCH_PASSWORD="$(openssl rand -base64 24)"
 Keep this shell session for the whole install. Store the values in your secret manager.
 
 :::note OTLP ingest
-Agents inside the cluster can use the default `INSTRUMENTATION_URL`. For agents outside the cluster, install the API Platform Gateway extension with a public hostname (`--set gateway.vhost=https://otel.${BASE_DOMAIN}` and `--set gateway.hostname=otel.${BASE_DOMAIN}`), then set `INSTRUMENTATION_URL=https://otel.${BASE_DOMAIN}/otel`.
+Agents inside the cluster can use the default `INSTRUMENTATION_URL`. For agents outside the cluster, install the Choreo AI Gateway extension with a public hostname (`--set gateway.vhost=https://otel.${BASE_DOMAIN}` and `--set gateway.hostname=otel.${BASE_DOMAIN}`), then set `INSTRUMENTATION_URL=https://otel.${BASE_DOMAIN}/otel`.
 :::
 
 ---
@@ -1948,7 +1948,7 @@ kubectl create service externalname api-platform-<org>-<env>-gw-gateway-gateway-
 :::
 
 :::note Publishing added environments' gateways
-Each added environment gets its own API Platform Gateway at `<env>-<org>.<gatewayBaseDomain>`. It stays in-cluster unless you give it a public hostname. To publish it, run the command above with these extra settings in place of the last one. Then add `*.otel.${BASE_DOMAIN}` DNS and certificate coverage, and keep an explicit record for `otel.${BASE_DOMAIN}`, because a wildcard makes that name an empty non-terminal ([RFC 4592](https://www.rfc-editor.org/rfc/rfc4592)).
+Each added environment gets its own Choreo AI Gateway at `<env>-<org>.<gatewayBaseDomain>`. It stays in-cluster unless you give it a public hostname. To publish it, run the command above with these extra settings in place of the last one. Then add `*.otel.${BASE_DOMAIN}` DNS and certificate coverage, and keep an explicit record for `otel.${BASE_DOMAIN}`, because a wildcard makes that name an empty non-terminal ([RFC 4592](https://www.rfc-editor.org/rfc/rfc4592)).
 
 <Tabs groupId="helm-version">
   <TabItem value="helm4" label="Helm 4" default>

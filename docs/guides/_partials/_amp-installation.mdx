@@ -23,7 +23,7 @@ export const Dev = ({production, children}) => (production ? null : <>{children}
 The Agent Manager installs as a set of Helm charts on top of OpenChoreo. The components fall into two groups based on install order:
 
 1. **Agent Manager Core :** Gateway Operator, Agent Manager, Agent Sandbox Module and Platform Resources (agent component types, workflow templates etc). Each depends on the one before it.
-2. **Extensions :** Secret Management, Observability, Evaluation extensions and the API Platform Gateway Extension.
+2. **Extensions :** Secret Management, Observability, Evaluation extensions and the Choreo AI Gateway Extension.
 
 :::info Prerequisites
 Thunder (identity provider) must be installed before proceeding — see the Thunder installation step in Phase 1. The variables `THUNDER_PUBLIC_URL`, `THUNDER_INTERNAL_URL`, `CONSOLE_PUBLIC_URL`, `API_PUBLIC_URL`, `OBS_API_PUBLIC_URL`, `CONSOLE_PUBLIC_HOST`, `API_PUBLIC_HOST`, `OBS_API_PUBLIC_HOST`, and `INSTRUMENTATION_URL` must be set from the Configuration Variables section. The production steps below additionally use `AGENTS_DOMAIN` — the domain deployed agents are served on, `agents.<your base domain>` — to build the gateway's hostname and virtual host. The `*_PUBLIC_HOST` variables carry the bare hostname (no scheme or port) and become the HTTPRoute hostnames on the plane gateways.
@@ -35,9 +35,9 @@ Thunder (identity provider) must be installed before proceeding — see the Thun
 The community images are public, so no image pull secret is needed.
 
 </TabItem>
-<TabItem value="subscription" label="WSO2 Subscription">
+<TabItem value="subscription" label="Choreo Labs Subscription">
 
-Create the `wso2-registry-credentials` image pull secret in the namespaces that run Agent Manager images, with the registry username and token from the earlier **WSO2 Subscription** tab:
+Create the `wso2-registry-credentials` image pull secret in the namespaces that run Agent Manager images, with the registry username and token from the earlier **Choreo Labs Subscription** tab:
 
 ```bash
 for ns in "${AMP_NS}" "${OBSERVABILITY_NS}" workflows-default; do
@@ -200,7 +200,7 @@ kubectl wait --for=condition=Available \
   -n ${DATA_PLANE_NS} --timeout=300s
 ```
 
-Grant RBAC for WSO2 API Platform CRDs to the Data Plane cluster-agent:
+Grant RBAC for Choreo API Management CRDs to the Data Plane cluster-agent:
 
 ```bash
 kubectl apply -f - <<EOF
@@ -232,7 +232,7 @@ EOF
 ```
 
 :::info
-The API Platform Gateway is deployed as an extension after Agent Manager is running — see Step 7 below.
+The Choreo AI Gateway is deployed as an extension after Agent Manager is running — see Step 7 below.
 :::
 
 #### Step 2: Agent Manager (API + Console + PostgreSQL)
@@ -240,7 +240,7 @@ The API Platform Gateway is deployed as an extension after Agent Manager is runn
 The core platform: a Go API server, a React web console, and a database.
 
 :::info Tell the Console where your registry is
-If you install from a private registry, such as `registry.wso2.com` with a WSO2 subscription, add `--set console.config.registry="registry.wso2.com/<project>"` to the install command below. The Console then generates registry-aware commands for adding environments: they run the scripts from the release bundle and pull from the registry, with your registry credentials. With the public community charts from `ghcr.io`, leave it unset.
+If you install from a private registry, such as `registry.wso2.com` with a Choreo Labs subscription, add `--set console.config.registry="registry.wso2.com/<project>"` to the install command below. The Console then generates registry-aware commands for adding environments: they run the scripts from the release bundle and pull from the registry, with your registry credentials. With the public community charts from `ghcr.io`, leave it unset.
 :::
 
 <Dev production={props.production}>
@@ -667,7 +667,7 @@ Nothing earlier in the install touches these values, so a platform that installs
 </Prod>
 
 :::warning Point the traits at the namespace the gateway is actually in
-Deployed agents reach the gateway runtime by DNS name, and both the trace-export endpoint and the route agent traffic is forwarded through are built from `apiPlatformGateway.namespace`. Leaving it empty derives the per-org-env convention `<org>-<env>`, which is what `add-environment.sh` creates — but [Step 7](#step-7-api-platform-gateway-extension) installs the gateway extension into `${DATA_PLANE_NS}`, matching that chart's own `apiGateway.namespace` default. Set this to the same namespace, as above.
+Deployed agents reach the gateway runtime by DNS name, and both the trace-export endpoint and the route agent traffic is forwarded through are built from `apiPlatformGateway.namespace`. Leaving it empty derives the per-org-env convention `<org>-<env>`, which is what `add-environment.sh` creates — but [Step 7](#step-7-choreo-ai-gateway-extension) installs the gateway extension into `${DATA_PLANE_NS}`, matching that chart's own `apiGateway.namespace` default. Set this to the same namespace, as above.
 
 The value applies to every environment, not only the default one. `add-environment.sh` installs each environment you add later into `<org>-<env>` unless `GATEWAY_NAMESPACE` is set, so set `GATEWAY_NAMESPACE="${DATA_PLANE_NS}"` on every `add-environment.sh` command, including the one the Console generates.
 
@@ -938,9 +938,9 @@ helm install amp-evaluation-extension \
 Setting it is required if `kubernetes` resolves to a **public** endpoint (public GKE/AKS control planes) or to `100.64.0.0/10`. The default will not match those, and every evaluation will publish its scores and then report FAILED.
 :::
 
-#### Step 7: API Platform Gateway Extension
+#### Step 7: Choreo AI Gateway Extension
 
-Registers the API Platform Gateway with the Agent Manager and deploys the gateway stack. **Install this last** — it requires the Agent Manager API to be healthy and Thunder to be ready for token exchange.
+Registers the Choreo AI Gateway with the Agent Manager and deploys the gateway stack. **Install this last** — it requires the Agent Manager API to be healthy and Thunder to be ready for token exchange.
 
 <Dev production={props.production}>
 

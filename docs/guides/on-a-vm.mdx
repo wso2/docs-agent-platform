@@ -191,7 +191,7 @@ Use `sudo`; the installer runs Docker and k3d as root. Note that the installer l
 
 ## Connect an external gateway
 
-Agent Manager can drive external WSO2 AI gateways. The control-plane endpoint `https://cp.amp.<IP>.sslip.io` is exposed by default for this. In the console, open **Infrastructure → Gateways**, generate a registration token, and follow the generated commands, which point the gateway at `cp.amp.<IP>.sslip.io:443`, where it opens a control WebSocket and pulls its configuration. If you do not need external gateways, install with `--no-external-gateways` to drop this endpoint.
+Agent Manager can drive external Choreo AI gateways. The control-plane endpoint `https://cp.amp.<IP>.sslip.io` is exposed by default for this. In the console, open **Infrastructure → Gateways**, generate a registration token, and follow the generated commands, which point the gateway at `cp.amp.<IP>.sslip.io:443`, where it opens a control WebSocket and pulls its configuration. If you do not need external gateways, install with `--no-external-gateways` to drop this endpoint.
 
 **Security:** the registration token grants a gateway your LLM-provider API keys and proxy credentials. Treat it as a secret, revoke/regenerate it from the Gateways page when a gateway is decommissioned, and optionally restrict `cp.amp...` to known gateway source IPs at the firewall.
 
@@ -219,7 +219,7 @@ If you just want a quick IP-based demo with automatic TLS, prefer the **Simple**
 ## Prerequisites {#adv-prerequisites}
 
 - **Docker, k3d, kubectl, Helm, curl, and `lsof`** must already be installed on the VM. The installer **verifies** they are present and exits with install hints if any are missing. It does **not** install them for you.
-- A **Linux VM** with at least **4 vCPUs**, **8 GB RAM**, and **50 GB of disk**, and **outbound** internet access to pull images and charts. Inbound `:443` is needed only for clients to reach the services, **not** for certificate issuance, so a fully private VM works. Those figures cover the platform plus the **default environment**. Every environment you add runs its own Thunder and API Platform Gateway, and evaluation runs are scheduled as extra pods, so on 4 vCPUs a second environment can consume nearly all allocatable CPU — after which evaluation jobs stay `Pending` (`0/1 nodes are available: 1 Insufficient cpu`) instead of reporting a capacity error. Plan on **8 vCPUs** if you intend to add environments or run evaluations.
+- A **Linux VM** with at least **4 vCPUs**, **8 GB RAM**, and **50 GB of disk**, and **outbound** internet access to pull images and charts. Inbound `:443` is needed only for clients to reach the services, **not** for certificate issuance, so a fully private VM works. Those figures cover the platform plus the **default environment**. Every environment you add runs its own Thunder and Choreo AI Gateway, and evaluation runs are scheduled as extra pods, so on 4 vCPUs a second environment can consume nearly all allocatable CPU — after which evaluation jobs stay `Pending` (`0/1 nodes are available: 1 Insufficient cpu`) instead of reporting a capacity error. Plan on **8 vCPUs** if you intend to add environments or run evaluations.
 - **A domain you control.** With `TLS_MODE=dns01` it must additionally be hosted on one of the supported DNS providers — **Cloudflare**, **AWS Route 53**, **Google Cloud DNS**, or **Azure DNS** — and you need **a DNS-provider API credential** scoped to edit that zone's records, which cert-manager uses to write the `_acme-challenge` TXT record. You do **not** create TXT records by hand. With `TLS_MODE=byoc` neither the provider nor the credential matters; you need only [a certificate covering the right names](#adv-byoc).
 
 ## Configure {#adv-configure}
@@ -240,7 +240,7 @@ The config file is plain shell, one `KEY=value` assignment per line. Generate an
 | `HOST_CONSOLE`, `HOST_API`, `HOST_THUNDER`, `HOST_OBSERVER`, `HOST_GATEWAY`, `HOST_CP` | no | Override an individual service hostname (default `<svc>.<DOMAIN_BASE>`) |
 | `AGENTS_BASE` | no | Base for deployed-agent hostnames (default `agents.<DOMAIN_BASE>`) |
 
-With `DOMAIN_BASE=amp.mycompany.com`, the derived hosts are `console.amp.mycompany.com`, `api.amp.mycompany.com`, `thunder.amp.mycompany.com`, `observer.amp.mycompany.com`, `gateway.amp.mycompany.com`, and `cp.amp.mycompany.com`, plus three dynamic tiers: deployed agents at `<org>-<project>.agents.amp.mycompany.com`, per-environment Thunder at `<handle>.amp.mycompany.com` (one unguessable host directly under the base domain per environment — no fixed subdomain segment in between), and per-environment API Platform Gateways at `<env>-<org>.gateway.amp.mycompany.com`. cert-manager issues one **wildcard** certificate covering all of them, so there are no per-host certificate steps.
+With `DOMAIN_BASE=amp.mycompany.com`, the derived hosts are `console.amp.mycompany.com`, `api.amp.mycompany.com`, `thunder.amp.mycompany.com`, `observer.amp.mycompany.com`, `gateway.amp.mycompany.com`, and `cp.amp.mycompany.com`, plus three dynamic tiers: deployed agents at `<org>-<project>.agents.amp.mycompany.com`, per-environment Thunder at `<handle>.amp.mycompany.com` (one unguessable host directly under the base domain per environment — no fixed subdomain segment in between), and per-environment Choreo AI Gateways at `<env>-<org>.gateway.amp.mycompany.com`. cert-manager issues one **wildcard** certificate covering all of them, so there are no per-host certificate steps.
 
 When you create an environment, you may supply its **Identity Service Handle**;
 otherwise Agent Manager generates one. Treat the `Issuer:` value printed by the
@@ -302,7 +302,7 @@ The certificate must carry **every** name this install serves as a SAN:
 | `cp.<DOMAIN_BASE>` | Gateway control plane (omit if `EXTERNAL_GATEWAYS=false`) |
 | `*.agents.<DOMAIN_BASE>` | Deployed agents |
 | `*.<DOMAIN_BASE>` | Per-environment Thunder — handles sit directly under the base domain (no fixed subdomain segment), so this broader wildcard is what actually covers them, not a narrower `*.thunder.<DOMAIN_BASE>` |
-| `*.gateway.<DOMAIN_BASE>` | Per-environment API Platform Gateways |
+| `*.gateway.<DOMAIN_BASE>` | Per-environment Choreo AI Gateways |
 
 :::warning Three separate wildcards are required — none of them substitute for another
 A wildcard matches exactly one label. `*.amp.mycompany.com` covers `console.amp.mycompany.com` and any single-label host directly under the base domain (including env-Thunder's handle-based hosts) — but it does **not** reach `myorg-myproject.agents.amp.mycompany.com` or `myenv-myorg.gateway.amp.mycompany.com`, which sit one level deeper. All three of `*.agents`, `*.<DOMAIN_BASE>`, and `*.gateway` must appear in the certificate literally, and unlike the `dns01` path there is no ACME to issue per-host certificates on demand.
@@ -404,13 +404,13 @@ flowchart TB
     cons --> r3
     r1 -->|"console · api · thunder · cp<br/>*.&lt;DOMAIN_BASE&gt; (per-environment Thunder)"| cpgw
     r2 -->|"observer"| obsgw
-    r3 -->|"gateway · *.agents (deployed agents)<br/>*.gateway (per-environment API Platform Gateways)"| dpgw
+    r3 -->|"gateway · *.agents (deployed agents)<br/>*.gateway (per-environment Choreo AI Gateways)"| dpgw
     cpgw --> cpsvc
     obsgw --> obssvc
     dpgw --> dpsvc
 ```
 
-The three wildcard routes matter because those tiers are **dynamic**: deploying into a new org/project adds a `<org>-<project>.agents.<DOMAIN_BASE>` host (agents in an existing project share theirs); each environment you create adds a `<handle>.<DOMAIN_BASE>` host (an unguessable handle, sitting directly under the base domain with no fixed subdomain segment in between); and each API Platform Gateway you register adds a `<env>-<org>.gateway.<DOMAIN_BASE>` host. `*.agents.<DOMAIN_BASE>`, `*.<DOMAIN_BASE>`, and `*.gateway.<DOMAIN_BASE>` are matched by the front-proxy routes and covered by the wildcard certificate up front, so nothing has to be re-issued or re-attached after install.
+The three wildcard routes matter because those tiers are **dynamic**: deploying into a new org/project adds a `<org>-<project>.agents.<DOMAIN_BASE>` host (agents in an existing project share theirs); each environment you create adds a `<handle>.<DOMAIN_BASE>` host (an unguessable handle, sitting directly under the base domain with no fixed subdomain segment in between); and each Choreo AI Gateway you register adds a `<env>-<org>.gateway.<DOMAIN_BASE>` host. `*.agents.<DOMAIN_BASE>`, `*.<DOMAIN_BASE>`, and `*.gateway.<DOMAIN_BASE>` are matched by the front-proxy routes and covered by the wildcard certificate up front, so nothing has to be re-issued or re-attached after install.
 
 Note that `gateway.<DOMAIN_BASE>/otel` carries traces only from agents hosted **outside** the platform, which set [`AMP_OTEL_ENDPOINT`](./amp-instrumentation.mdx) themselves. Agents deployed by Agent Manager export straight to the in-cluster gateway runtime, so their traces never reach the `:443` listener at all.
 
@@ -480,7 +480,7 @@ gateway.amp.mycompany.com    A  <VM_PUBLIC_IP>   # explicit, see the warning bel
 ```
 
 :::warning `gateway.<DOMAIN_BASE>` needs its own explicit A record
-A DNS wildcard never matches a name that already exists as a node in the zone ([RFC 4592](https://datatracker.ietf.org/doc/html/rfc4592#section-2.2.1)). Creating `*.gateway.amp.mycompany.com` (needed for the per-environment API Platform Gateway tier) brings `gateway.amp.mycompany.com` into existence as an *empty non-terminal*, which immediately stops the top-level `*.amp.mycompany.com` wildcard from covering it. Without the explicit record, `gateway.amp.mycompany.com` resolves to nothing and OTel ingest for externally-hosted agents breaks, even though every other host works.
+A DNS wildcard never matches a name that already exists as a node in the zone ([RFC 4592](https://datatracker.ietf.org/doc/html/rfc4592#section-2.2.1)). Creating `*.gateway.amp.mycompany.com` (needed for the per-environment Choreo AI Gateway tier) brings `gateway.amp.mycompany.com` into existence as an *empty non-terminal*, which immediately stops the top-level `*.amp.mycompany.com` wildcard from covering it. Without the explicit record, `gateway.amp.mycompany.com` resolves to nothing and OTel ingest for externally-hosted agents breaks, even though every other host works.
 
 Per-environment Thunder does **not** have this problem: its handles sit directly under the base domain (no fixed `thunder.` segment in between), so the top-level `*.amp.mycompany.com` wildcard already covers them — no separate wildcard, and no explicit record, is needed for Thunder.
 :::
@@ -567,7 +567,7 @@ Then point every service hostname at the tunnel in your workstation's `/etc/host
 ```
 
 :::note Deployed agents and per-environment tiers need their own `/etc/hosts` entries
-`/etc/hosts` has no wildcard support, so the dynamic `*.agents`, per-environment Thunder, and `*.gateway` tiers are not covered by the lines above. Each time you deploy an agent, create an environment, or add an API Platform Gateway, add its exact hostname:
+`/etc/hosts` has no wildcard support, so the dynamic `*.agents`, per-environment Thunder, and `*.gateway` tiers are not covered by the lines above. Each time you deploy an agent, create an environment, or add a Choreo AI Gateway, add its exact hostname:
 
 ```
 127.0.0.1  <org>-<project>.agents.amp.mycompany.com

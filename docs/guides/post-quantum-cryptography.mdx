@@ -1,11 +1,11 @@
 ---
 sidebar_position: 35
-description: How WSO2 Agent Manager protects secrets, API keys, key exchange, and token signatures against future quantum computers, and what you must enable.
+description: How Choreo Agent Manager protects secrets, API keys, key exchange, and token signatures against future quantum computers, and what you must enable.
 ---
 
 # Post-Quantum Cryptography
 
-A large quantum computer, once built, could break the public-key cryptography that protects most systems today. This page explains how WSO2 Agent Manager stands against that threat in four areas: encryption at rest, hashing, key exchange, and signatures.
+A large quantum computer, once built, could break the public-key cryptography that protects most systems today. This page explains how Choreo Agent Manager stands against that threat in four areas: encryption at rest, hashing, key exchange, and signatures.
 
 For each area, the page describes what Agent Manager does by default, what you can change, and what is not supported yet.
 
@@ -166,7 +166,7 @@ On the `install-vm.sh` VM install, Caddy terminates TLS in front of kgateway. Ca
 
 When the AI Gateway calls an LLM Service Provider or an MCP server, its router offers only the classical groups `X25519` and `P-256`.
 
-The router supports hybrid through the `router.upstream.tls.ecdh_curves` setting. See the API Platform [router TLS configuration](https://wso2.com/api-platform/docs/api-gateway/2026.10.0/setup/ports-and-tls-configuration/#enabling-it-on-the-router). The gateway chart that Agent Manager installs does not expose this setting yet, and it cannot be added through the chart's `config_toml` value. These calls stay classical for now.
+The router supports hybrid through the `router.upstream.tls.ecdh_curves` setting. See the API Management [router TLS configuration](https://wso2.com/api-platform/docs/api-gateway/2026.10.0/setup/ports-and-tls-configuration/#enabling-it-on-the-router). The gateway chart that Agent Manager installs does not expose this setting yet, and it cannot be added through the chart's `config_toml` value. These calls stay classical for now.
 
 ## Verify
 

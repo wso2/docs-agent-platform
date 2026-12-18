@@ -1,0 +1,477 @@
+---
+sidebar_position: 36
+description: See what LLM requests cost and set spend limits, called budgets, for an organization, a project, or an agent.
+---
+
+# FinOps
+
+FinOps is the practice of tracking and controlling what a service costs. In the Choreo AI Control Plane, it records what every LLM request costs and shows the total by project, agent, model, and more. A budget sets a spend limit on that traffic. When spend reaches the limit, the Choreo AI Gateway either refuses new requests or only warns.
+
+:::info Unreleased Feature
+FinOps requires a Choreo AI Control Plane build that includes the FinOps change and an AI Gateway release that supports budgets. These instructions describe the Next version.
+:::
+
+## How FinOps Works
+
+- Each [AI Gateway](../concepts/gateway.mdx) prices every LLM request it routes. It multiplies the token counts in the provider response by the price of the model. The [pricing catalog](#view-the-pricing-catalog) shows the prices the gateways use. All amounts are in US dollars.
+- The gateway reports the cost to the AI Control Plane. The Dashboard and the budget pages show what the gateways report.
+- You create budgets in the AI Control Plane. It sends them to the gateways, and each gateway enforces them on the request path. The gateway answers a refused request itself.
+- A budget belongs to the organization. The project and agent pages list the budgets that apply to them and can start a new budget for that project or agent.
+
+## Prerequisites
+
+- A Choreo AI Control Plane installation with at least one AI Gateway that supports budgets. A gateway release without budgets ignores them.
+- At least one [LLM service provider](./register-llm-service-provider.mdx) that agents call through the gateway.
+- An organization role with `amp:costs:read` to view costs and budgets, and `amp:costs:write` to create or change budgets. See [Permissions](#permissions).
+- For budget warnings, a notification channel and eventing. See [Configure Event Alerts](./configure-event-alerts.mdx).
+
+## Step 1: Enable FinOps
+
+FinOps is on by default. In the Console, the left menu shows a **Cost management** group with **Dashboard**, **Budgets**, and **Pricing catalog**. Open a project or an agent to see the same group for that scope.
+
+The `wso2-amp-api-platform-gateway-extension` Helm chart turns on cost tracking and budgets in the gateway configuration, so you do not set anything on the gateway. To turn FinOps off in the AI Control Plane, see [Turn Off FinOps](#turn-off-finops).
+
+:::note
+Without Redis, a gateway keeps spend in memory. The spend restarts from zero when the gateway controller restarts. The Helm charts do not configure Redis for budget spend.
+:::
+
+## Step 2: View LLM Costs
+
+Go to **Cost management** → **Dashboard**.
+
+![Dashboard with cost cards and a monthly cost chart grouped by project](../img/cost-management/cost-dashboard.png)
+
+The four cards at the top show:
+
+| Card | Meaning |
+|---|---|
+| **This month so far** | Cost since the start of the current UTC month, compared with the previous month. |
+| **Last month** | Cost of the previous UTC month, compared with the month before. |
+| **Last 3 months** | Cost of the current month so far and the two months before it. |
+| **Requests charged $0** | Requests that could not be priced. See [Requests Charged $0](#requests-charged-0). |
+
+The chart shows the cost per month for the same three months.
+
+Use **Group by** to split the chart. The organization Dashboard offers **Environment**, **Project**, **Agent**, **API key**, **User**, **LLM provider**, and **Model**. A project Dashboard leaves out **Project**, and an agent Dashboard leaves out **Agent**. The second selector, such as **All projects**, limits the chart to the values you pick.
+
+Requests that carry no value for the chosen grouping appear as **Unattributed**.
+
+### Requests Charged $0
+
+Some requests cost nothing in the totals because the AI Control Plane cannot price them. Select **Details** on the **Requests charged $0** card.
+
+The page counts two reasons:
+
+- **Missing price**: the model is not in the pricing catalog.
+- **Usage unavailable**: the provider response had no token usage.
+
+The table lists each model with its number of requests for both reasons. A budget counts these requests as $0 and shows their number as **Unpriced requests** on its detail page.
+
+### View the Pricing Catalog
+
+Go to **Cost management** → **Pricing catalog**.
+
+The catalog lists the prices in US dollars per 1 million tokens: **Input**, **Output**, and **Cached input**. You can search by model and filter by provider. The catalog is read-only in the Console.
+
+Gateways send their price file to the AI Control Plane after they connect. If two gateways send different prices for a model, the last file received wins. A model that a later file no longer lists stays in the catalog.
+
+## Step 3: Create a Budget
+
+1. Go to **Cost management** → **Budgets**.
+2. Select **Create budget**, then **Create manually**.
+
+### Enter the General Details
+
+The first step of the form collects general details.
+
+| Field | Description |
+|---|---|
+| **Name** | A display name for the budget. |
+| **Handle** | Generated from the name. It identifies the budget in the API and cannot be changed later. |
+| **Description** | Optional text. |
+| **Labels** | Optional one-word labels. Type a label and press Enter. You can search the list by label. |
+
+Select **Next**.
+
+### Choose What the Budget Applies To and Set the Limit
+
+The second step has an **Applies to** section and a **Limit** section.
+
+![Second step of the budget form with filters, a separate limit per agent, enforcement, and warnings](../img/cost-management/create-budget-limit.png)
+
+**Applies to** decides which LLM usage the budget counts. With no filter, a budget counts all LLM usage in the organization. Select **Add filter** to narrow it.
+
+| Filter type | Counts usage of |
+|---|---|
+| **LLM provider** | The LLM service providers you pick. |
+| **Project** | The projects you pick, or all projects. |
+| **Agent** | The agents you pick, or all agents. |
+| **Environment** | The environments you pick. |
+| **API key** | The API keys you pick, or all keys. |
+| **Team** | Requests for which the expression you enter is true. A split by team uses the `groups` claim of the caller's token. |
+| **User** | Requests for which the expression you enter is true. A split by user uses the `email` claim of the caller's token. |
+| **Custom attribute** | Requests for which the expression you enter is true. |
+
+Filters of different types must all match. Several values in one filter are alternatives. A budget with a **Project** filter for `Online Shop` and an **Agent** filter for `All agents` counts every agent in Online Shop.
+
+The **Team**, **User**, and **Custom attribute** filters take a [CEL](https://cel.dev) expression that the gateway evaluates for each request. The value of a request header is a list, so index it. This expression counts requests with the header `x-cost-center: retail`:
+
+```text
+request.Headers["x-cost-center"][0] == "retail"
+```
+
+The AI Control Plane checks the expression when you save the budget and refuses one it cannot parse.
+
+**Limit** decides how much a budget allows.
+
+| Field | Description |
+|---|---|
+| **Separate limit per** | **None (one shared limit)** shares the amount across everything the budget counts. Choose a type, such as **Agent**, to give each value its own limit of the full amount. The type must appear under **Applies to** with **All** selected. |
+| **Amount** | The limit in US dollars. It must be above zero, with at most two decimals. |
+| **Reset period** | **Daily**, **Weekly**, or **Monthly**. Periods are UTC calendar periods, and a week starts on Monday. |
+| **Enforcement** | **Block requests** refuses requests at the limit. **Allow requests** only warns. |
+| **Block at** | For **Block requests**: the percentage of the amount at which requests are refused. The default is 100. |
+
+### Add Alerts and Exemptions
+
+Expand **Alerts and exemptions** to add the optional settings.
+
+- **Warn at**: whole percentages of the amount, from 1 to 1000. Type a number and press Enter. You can add up to 10.
+- **Notification channels**: where the warnings go. Choose at least one channel when you set a threshold, and at least one threshold when you choose a channel. See [Budget Warnings](#budget-warnings).
+- **Exemptions**: traffic that the budget does not count or block. Select **Add exemption** and choose a type and a value, as for a filter.
+
+Select **Create budget**. The budget detail page opens.
+
+### Start a Budget from a Project or an Agent
+
+On a project or agent page, go to **Cost management** → **Budgets** and select **Add budget**. The dialog has the project or agent already filled in.
+
+Enter a **Name**, an **Amount**, a **Period**, and what happens when the limit is reached, and optionally **Warn at** values. Select **Advanced create** to continue in the full form with the same project or agent.
+
+## Step 4: Track and Edit Budgets
+
+The **Budgets** list shows each budget with its amount, period, enforcement, spend this period, warning thresholds, and status. Use the search box to find a budget by name or label. The filter menu offers **All budgets**, **Active**, **Inactive**, and **Limit reached**.
+
+Select a budget to open its detail page.
+
+![Budget detail page of a budget that has reached its limit](../img/cost-management/budget-detail.png)
+
+| Section | Shows |
+|---|---|
+| **This period** | Spend against the amount, the amount remaining, and when the period resets. The bar has a tick for each warning threshold up to 100% and turns red when spend reaches the limit. |
+| **Enforcement** | **Block** or **Allow**, and the spend at which requests are refused. |
+| **Unpriced requests** | The number of requests charged $0 this period. |
+| **Applies to** | The filters and whether the limit is shared or separate. |
+| **Exemptions and alerts** | The exemptions, warning thresholds, and notification channels. |
+
+A budget with a separate limit also has a **Spend breakdown**. It lists each value with its own spend and limit.
+
+On the detail page you can:
+
+- Select **Edit** to change the name, description, labels, amount, enforcement, warnings, and exemptions. The handle, filters, separate-limit setting, and reset period are fixed after creation. To change one of them, create a new budget.
+- Select **Disable** to keep a budget without counting or blocking. A disabled budget stays in the list. Select **Enable** to turn it on again.
+- Select **Delete budget** at the bottom of the page to remove the budget. Its spend history is deleted too, and you cannot undo this.
+
+## Step 5: Import Budgets from a CSV File
+
+To create many budgets at once, go to **Cost management** → **Budgets**, select **Create budget**, then **Import from CSV**.
+
+1. Select **Download CSV template** to get the column names.
+2. Choose your file with **Select CSV file**. The AI Control Plane validates every row.
+3. Under **Duplicate budget handling**, choose what happens to a row whose budget already exists:
+   - **Reject import**: the row fails and nothing is saved.
+   - **Skip existing budgets**: the existing budget stays as it is.
+   - **Update existing budgets**: the editable fields of the existing budget are replaced. The fixed fields must match.
+4. When validation passes, select **Import budgets**.
+
+If any row is invalid, nothing is saved. The dialog lists the failing rows and columns so that you can fix the file.
+
+This file defines two budgets:
+
+```csv
+name,displayName,description,amount,period,action,blockAt,splitBy,splitByExpression,llmProvider,project,agent,apiKey,environment,attributes,exemptions,thresholds,channels,labels
+support-weekly,Customer Support weekly,Weekly limit for Customer Support,40.00,week,block,,,,,customer-support,,,,,,80;100,finance-mail,support
+shop-each-agent,Each Online Shop agent,,50.00,week,block,,agent,,openai-prod,online-shop,,,,,,100,finance-mail,shop;agents
+```
+
+The columns work as follows:
+
+| Column | Description |
+|---|---|
+| `name`, `amount`, `period`, `action` | Required. `period` is `day`, `week`, or `month`. `action` is `block` or `allow`. |
+| `displayName`, `description`, `blockAt` | Optional. |
+| `splitBy` | `llmProvider`, `project`, `agent`, `apiKey`, `environment`, or `attribute`. Leave empty for one shared limit. |
+| `splitByExpression` | The CEL expression, when `splitBy` is `attribute`. |
+| `llmProvider`, `project`, `agent`, `apiKey`, `environment` | The filter values. Separate several values with `;`. For `agent`, write `<project>/<agent>`. A `*` in `project`, `agent`, or `apiKey` means any value. |
+| `attributes` | A JSON array of CEL expressions, each one an attribute filter. |
+| `exemptions` | A JSON array of exemptions. |
+| `thresholds`, `channels`, `labels` | Lists separated by `;`. |
+
+A file can have up to 500 rows and 1 MB.
+
+## Step 6: Use the REST API
+
+The REST API takes the same budget as the Console. Send a bearer token that carries the scopes in [Permissions](#permissions).
+
+Create a budget:
+
+```bash
+curl -X POST https://<agent-manager-host>/api/v1/orgs/<org>/budgets \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "apiVersion": "ai-control-plane.choreolabs.com/v1",
+    "kind": "Budget",
+    "metadata": { "name": "online-shop-monthly", "labels": ["finance"] },
+    "spec": {
+      "displayName": "Online Shop, monthly",
+      "limit": { "amount": "500.00", "period": "month", "action": "block", "blockAt": 90 },
+      "filters": [ { "type": "project", "id": "online-shop" } ],
+      "warnings": { "thresholds": [80, 100], "channels": ["finance-mail"] }
+    }
+  }'
+```
+
+The channel `finance-mail` must exist as an event destination in the organization. The reply is `201 Created` with the stored budget. The AI Control Plane adds the organization annotation, a `spec.budgetKey`, the status `active`, and the current period:
+
+```json
+{
+  "apiVersion": "ai-control-plane.choreolabs.com/v1",
+  "kind": "Budget",
+  "metadata": {
+    "annotations": { "ai-control-plane.choreolabs.com/org-id": "acme" },
+    "labels": ["finance"],
+    "name": "online-shop-monthly"
+  },
+  "spec": {
+    "budgetKey": "online-shop-monthly-abba60b7",
+    "displayName": "Online Shop, monthly",
+    "exemptions": [],
+    "filters": [ { "id": "online-shop", "type": "project" } ],
+    "limit": { "action": "block", "amount": "500.00", "blockAt": 90, "period": "month" },
+    "status": "active",
+    "warnings": { "channels": ["finance-mail"], "thresholds": [80, 100] }
+  },
+  "status": {
+    "currentPeriod": { "periodStart": "2026-12-01", "spent": "0", "unpricedRequests": 0 }
+  }
+}
+```
+
+`status` also holds `createdAt`, `createdBy`, and `updatedAt`.
+
+Gateways count spend under `spec.budgetKey`. The AI Control Plane generates it from the handle. A create request may set its own key, which must be unique in the organization. A budget that you delete and create again with the same key continues the spend of the deleted one.
+
+The other operations use the same base path, `/api/v1/orgs/<org>`:
+
+| Operation | Request | Scope |
+|---|---|---|
+| List budgets | `GET /budgets` | `amp:costs:read` |
+| Get a budget | `GET /budgets/<name>` | `amp:costs:read` |
+| Get spend per limit | `GET /budgets/<name>/usage` | `amp:costs:read` |
+| Update a budget | `PUT /budgets/<name>` with the full budget | `amp:costs:write` |
+| Delete a budget | `DELETE /budgets/<name>` | `amp:costs:delete` |
+| Import budgets | `POST /budgets/import` with `Content-Type: text/csv` | `amp:costs:write` |
+| Get costs | `GET /costs` | `amp:costs:read` |
+| Get model prices | `GET /pricing` | `amp:costs:read` |
+
+The list returns `budgets`, `limit`, `offset`, and `total`. It takes these query parameters:
+
+| Parameter | Effect |
+|---|---|
+| `filter` | `type:id` for `project`, `agent`, `apiKey`, `llmProvider`, or `environment`. Write an agent as `agent:<project>/<agent>`. Repeat the parameter to require several. |
+| `search` | Budgets whose name, display name, or a label contains the text. |
+| `label` | Budgets that have the label. Repeat the parameter to require several. |
+| `status` | `active`, `inactive`, or `limitReached`. |
+| `limit`, `offset` | Paging. `limit` defaults to 20 and has a maximum of 100. |
+
+For example, `GET /budgets?filter=project:online-shop&status=limitReached` lists the budgets of the Online Shop project that have reached their limit. A filter for an agent also returns the budgets that count its whole project.
+
+An update sends the whole budget again, as JSON or YAML. The handle, `spec.budgetKey`, `spec.filters`, `spec.limit.period`, and `spec.limit.splitBy` must stay as stored. A change to one of them returns `400`. To disable a budget, send it with `spec.status` set to `inactive`.
+
+To import budgets, send the CSV file as the request body. Add `dryRun=true` to check the file without saving, and `onExisting` to choose `fail` (the default), `skip`, or `update`:
+
+```bash
+curl -X POST "https://<agent-manager-host>/api/v1/orgs/<org>/budgets/import?dryRun=true" \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: text/csv" \
+  --data-binary @budgets.csv
+```
+
+The reply for the file in [Step 5](#step-5-import-budgets-from-a-csv-file) is `200`:
+
+```json
+{
+  "applied": false,
+  "dryRun": true,
+  "results": [
+    { "action": "create", "name": "support-weekly", "row": 2 },
+    { "action": "create", "name": "shop-each-agent", "row": 3 }
+  ],
+  "summary": { "created": 2, "error": 0, "skipped": 0, "updated": 0, "valid": 2 }
+}
+```
+
+If a row is invalid, the reply is `400` with `applied` set to `false`, and each failing row lists its `errors` with the `column` and a `message`.
+
+To read costs, pass `groupBy` and `filter`:
+
+```bash
+curl -H "Authorization: Bearer <token>" \
+  "https://<agent-manager-host>/api/v1/orgs/<org>/costs?groupBy=project"
+```
+
+`groupBy` is `organization` (the default), `project`, `agent`, `apiKey`, `environment`, `user`, `llmProvider`, or `model`. The reply lists each group, highest cost first. Each group has its cost for the three months, its monthly costs, and its unpriced requests. This is the first group of a reply:
+
+```json
+{
+  "costByGroup": [
+    {
+      "cost": "3.84436",
+      "id": "online-shop",
+      "monthly": [
+        { "cost": "0.91273", "month": "2026-10" },
+        { "cost": "1.57653", "month": "2026-11" },
+        { "cost": "1.3551", "month": "2026-12" }
+      ],
+      "unpricedRequests": { "missingPrice": 6, "usageUnavailable": 5 }
+    }
+  ]
+}
+```
+
+Requests with no value for the grouping come back as a group whose `id` is `null`. To limit the costs, repeat `filter=type:value`, for example `filter=project:online-shop`.
+
+## Budget Enforcement
+
+When spend reaches the **Block at** share of the amount, the gateway refuses new requests that the budget counts. The cost of a request is known only after the response, so spend can go slightly over the limit before requests are refused. The refusal looks like this:
+
+```http
+HTTP/1.1 429 Too Many Requests
+content-type: application/json
+x-should-retry: false
+retry-after: 68826
+
+{"error":{"message":"Budget used up. Retry after budget(s) resets.","type":"insufficient_quota","param":null,"code":"900806","budgets":[{"budget":"price-checker-daily","limit":"0.50","period":"day","resetsAt":"2026-12-19T00:00:00Z"}]}}
+```
+
+- `retry-after` is the number of seconds until the period resets.
+- `x-should-retry: false` tells client libraries not to retry the request.
+- `budgets` names the budget by its handle, with its limit, its period, and when it resets.
+
+With **Allow requests**, the budget only counts. Requests continue after the limit, and the warnings you configured are still sent.
+
+A disabled budget neither counts nor blocks. The same holds for the traffic you exempt.
+
+## Budget Warnings
+
+A warning tells people that spend reached a threshold. For each threshold in **Warn at**, the AI Control Plane sends one message to every notification channel of the budget. A threshold fires once for each limit in each period, when spend first reaches it.
+
+A warning email has the subject **Agent Manager · Budget threshold crossed: Price Checker, daily** and this body:
+
+```text
+Budget: Price Checker, daily
+Reached: 100% of the daily limit
+Spent: $0.50 of $0.50
+Resets: 19 Dec (UTC)
+At the limit: requests are blocked
+```
+
+After these lines, the message names the organization, the time, and the event. A budget with a separate limit adds a `For:` line that names the value that reached the threshold. The **At the limit** line reads "alerts only, requests continue" for **Allow requests**, and "requests are blocked at N%" when **Block at** is below 100.
+
+Keep these points in mind:
+
+- A notification channel is an event destination. Create it under **Events** → **Destinations**, as described in [Configure Event Alerts](./configure-event-alerts.mdx).
+- The AI Control Plane sends warnings only when eventing is enabled.
+- Warnings appear in the event types as `budget.threshold_crossed`, in the **Budgets** group.
+- Editing a budget sends no warning. A disabled budget sends none.
+- To add or change the channels of a budget, you need `amp:events:read` as well as `amp:costs:write`. Keeping the existing channels needs only `amp:costs:write`.
+
+## Permissions
+
+Three scopes control FinOps:
+
+| Scope | Grants |
+|---|---|
+| `amp:costs:read` | View AI costs, the model price catalog, and budgets with their spend. |
+| `amp:costs:write` | Create, update, enable, disable, and import budgets. |
+| `amp:costs:delete` | Delete budgets. |
+
+The predefined roles hold these scopes:
+
+| Role | Scopes |
+|---|---|
+| Agent Manager Admin | `read`, `write`, `delete` |
+| AI Lead | `read`, `write`, `delete` |
+| Platform Engineer | `read`, `write`, `delete` |
+| Developer | `read` |
+
+A caller without a cost scope gets `403` from every cost and budget endpoint. A caller with only `amp:costs:read` cannot create a budget, and one without `amp:costs:delete` cannot delete one. See the [authorization reference](../reference/authorization.mdx) for the full scope catalog.
+
+API key names appear in budgets and costs only to people who can open the lists that hold those keys. Everyone else sees **Other keys** instead of the name.
+
+The AI Control Plane records creating, updating, deleting, and importing budgets in its audit trail with the actions `budget:create`, `budget:update`, `budget:delete`, and `budget:import`. See the [Helm chart reference](../reference/helm-charts/wso2-agent-manager.mdx) for the audit settings.
+
+## Turn Off FinOps
+
+Set `costManagementEnabled` in your Helm values and apply them as you normally do:
+
+```yaml
+agentManagerService:
+  config:
+    costManagementEnabled: "false"
+```
+
+The service reads this value as `COST_MANAGEMENT_ENABLED`. When it is `"false"`:
+
+- The Console hides the **Cost management** pages.
+- The budget, cost, and pricing endpoints answer `404`.
+- The AI Control Plane ignores what the gateways report.
+- Gateways keep enforcing the budgets they already have. You can change or delete those budgets only after you turn FinOps on again.
+
+## Limits
+
+| Item | Limit |
+|---|---|
+| Handle | 1 to 63 characters: lowercase letters, digits, and `-`, starting and ending with a letter or digit. |
+| Display name | 255 characters. |
+| Description | 1023 characters. |
+| Labels | 10 per budget, 63 characters each, with letters, digits, `.`, `_`, and `-`. |
+| Amount | Above zero, up to 12 whole digits and 2 decimals. |
+| **Block at** | 1 to 100. Not allowed with **Allow requests**. |
+| Warning thresholds | Up to 10 per budget, each from 1 to 1000. |
+| Notification channels | Up to 20 per budget. |
+| Filters | Up to 20 per budget. |
+| Exemptions | Up to 100 per budget. |
+| CEL expression | 1024 characters. |
+| CSV import | 500 rows and 1 MB. |
+
+## Troubleshooting
+
+**The Dashboard shows "No traffic yet".** Costs appear once requests flow through a gateway that supports cost tracking. Check that an agent calls an LLM through the AI Gateway and that the gateway release supports budgets.
+
+**Requests show as charged $0.** Open **Details** on the **Requests charged $0** card. A **Missing price** means the model is not in the pricing catalog. A **Usage unavailable** means the provider response had no token usage.
+
+**A budget never blocks requests.** Check that the budget is **Active**, that its enforcement is **Block requests**, and that its filters match the traffic. Also check that the request is not exempt, and that the gateway release supports budgets. A gateway release without budgets ignores them.
+
+**Spend went back to zero.** Without Redis, a gateway keeps spend in memory, and the spend restarts when the gateway controller restarts.
+
+**A header-based expression never matches.** Header values are lists. Write `request.Headers["x-cost-center"][0] == "retail"`, not `request.Headers["x-cost-center"] == "retail"`.
+
+**The API returns an error when you save a budget.**
+
+| Status and code | Cause |
+|---|---|
+| `400` `VALIDATION_ERROR` | A field is invalid. `additionalData.field` names it. |
+| `400` `INVALID_EXPRESSION` | A CEL expression cannot be parsed. |
+| `400` `REFERENCE_NOT_FOUND` | A filter names an environment or an API key that does not exist. |
+| `400` `CHANNEL_NOT_AVAILABLE` | A notification channel was not found or is not available to the budget. |
+| `403` | The token lacks the scope for the operation. |
+| `404` | The budget does not exist, or FinOps is off. |
+| `409` `BUDGET_ALREADY_EXISTS` | A budget with this handle exists in the organization. |
+
+## Next Steps
+
+- [Configure Event Alerts](./configure-event-alerts.mdx) to send budget warnings to a webhook, chat channel, or email recipient.
+- [Register an LLM Service Provider](./register-llm-service-provider.mdx) to add the providers whose spend you track.
+- [Authorization reference](../reference/authorization.mdx) for the full scope catalog and the predefined roles.

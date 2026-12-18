@@ -1,15 +1,15 @@
 ---
 title: Upgrade from v1.0.0 to v0.0.0-dev
 sidebar_label: From v1.0.0
-description: Migrate an existing Helm installation, including Agent Manager database and API Platform gateway changes.
+description: Migrate an existing Helm installation, including Agent Manager database and Choreo AI gateway changes.
 ---
 
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 
-This guide upgrades an existing WSO2 Agent Manager v1.0.0 Helm installation to the community release or to a WSO2 subscription release. The commands use the quick-start release names and namespaces. Substitute the names from your installation, and repeat the gateway steps for every gateway in every organization and environment, including the `<org>-<env>-egress` gateway of an environment with a separate egress gateway.
+This guide upgrades an existing Choreo Agent Manager v1.0.0 Helm installation to the community release or to a Choreo Labs subscription release. The commands use the quick-start release names and namespaces. Substitute the names from your installation, and repeat the gateway steps for every gateway in every organization and environment, including the `<org>-<env>-egress` gateway of an environment with a separate egress gateway.
 
-The two distributions differ only in where the charts and images come from, the gateway version, and the registry credentials. You select the distribution once, in Step 1. The steps marked **WSO2 Subscription** apply only to a subscription installation.
+The two distributions differ only in where the charts and images come from, the gateway version, and the registry credentials. You select the distribution once, in Step 1. The steps marked **Choreo Labs Subscription** apply only to a subscription installation.
 
 ## Breaking changes
 
@@ -21,9 +21,9 @@ The two distributions differ only in where the charts and images come from, the 
 | The Observability Plane enables an ingress NetworkPolicy | Monitor runs and run logs fail with `Connection refused` unless the Agent Manager observer is exempt. Log collection moves to a TLS passthrough route. | Upgrade the Observability Plane with the values in [Upgrade platform dependencies](./platform-dependencies.mdx#set-the-observability-plane-ingress-values). |
 | The observability modules move to logs 0.5.5, tracing 0.8.1, and metrics 0.8.1 | OpenSearch moves from 3.3.0 to 3.9.0 and cannot be rolled back without a snapshot. The Prometheus Operator CRDs change, and Prometheus and Alertmanager move to PersistentVolumeClaims, so earlier metrics are not kept. | Take an OpenSearch snapshot, confirm a default StorageClass, and apply the Prometheus Operator CRDs before the upgrade, as described in [Upgrade platform dependencies](./platform-dependencies.mdx#step-5-upgrade-the-observability-modules). |
 | Gateway Operator moves from chart 0.11.0 to 0.11.3 | Only the `llmprovidertemplates` CRD changes. Upgrading the operator does not redeploy existing gateways. | Apply the CRDs, upgrade the operator, and then trigger each gateway explicitly (Step 7). |
-| API Platform gateway moves from images 1.2.1 to 2026.09.24 (community) or 2026.10.0 (WSO2 subscription) | The gateway controller's SQLite schema moves from version 4 to version 5 (2026.09.24) or version 6 (2026.10.0). Both refuse a version 4 database. Agent Manager does not resend gateway configuration to an empty controller. | Upgrade each controller database to version 5 in place before its gateway redeploys (Step 7). Gateway 2026.10.0 then migrates it to version 6 on its first start. Do not delete it. |
-| Gateway 2026.10.0 (WSO2 subscription) changes three defaults | Gateways present a default client certificate to backends, return `x-request-id`, and serve `/.well-known/jwks` on every host. | To opt out, set `present_default_identity`, `return_request_id_in_response`, or `jwks_endpoint_enabled` to `false`. |
-| A WSO2 subscription release comes from `registry.wso2.com` | Charts, Agent Manager images, and the gateway chart and images need registry credentials and pull Secrets. | Complete the **WSO2 Subscription** part of Step 1. |
+| Choreo AI gateway moves from images 1.2.1 to 2026.09.24 (community) or 2026.10.0 (Choreo Labs subscription) | The gateway controller's SQLite schema moves from version 4 to version 5 (2026.09.24) or version 6 (2026.10.0). Both refuse a version 4 database. Agent Manager does not resend gateway configuration to an empty controller. | Upgrade each controller database to version 5 in place before its gateway redeploys (Step 7). Gateway 2026.10.0 then migrates it to version 6 on its first start. Do not delete it. |
+| Gateway 2026.10.0 (Choreo Labs subscription) changes three defaults | Gateways present a default client certificate to backends, return `x-request-id`, and serve `/.well-known/jwks` on every host. | To opt out, set `present_default_identity`, `return_request_id_in_response`, or `jwks_endpoint_enabled` to `false`. |
+| A Choreo Labs subscription release comes from `registry.wso2.com` | Charts, Agent Manager images, and the gateway chart and images need registry credentials and pull Secrets. | Complete the **Choreo Labs Subscription** part of Step 1. |
 | New LLM proxies take their API key header from the LLM Service Provider | New proxies expect the provider's header, such as `X-API-Key`. Existing proxies keep `API-Key`. Agents that send `API-Key` to a new proxy get `401`. | Send the header shown in the agent's LLM configuration in the Console. |
 | The Agent Manager database moves from migration 0043 to 0050 | Migrations 0044 to 0050 run in one transaction. v1.0.0 refuses to start against a database that contains them. | Back up PostgreSQL first. A chart rollback alone cannot restore v1.0.0. |
 | The gateway catch-all route request timeout moves from 30 seconds to unlimited | Long-running and streaming requests are no longer cut off at 30 seconds. The gateway's 5-minute idle timeout still applies. | Review any client behavior that relied on the 30-second limit. |
@@ -33,8 +33,8 @@ The two distributions differ only in where the charts and images come from, the 
 
 - Helm 3.14 or later, for `--reset-then-reuse-values`. The target installer uses Helm 3.19.4.
 - `kubectl` access to every cluster that runs an Agent Manager component.
-- Access to the chart registry: `ghcr.io` for the community release, or `registry.wso2.com` with the [registry credentials](../install-with-a-wso2-subscription.mdx#get-your-registry-credentials) for a WSO2 subscription.
-- WSO2 Subscription only: every cluster node can pull from `registry.wso2.com`. Pull Secrets cover the namespaces this guide names, but not the namespaces OpenChoreo creates for agent workloads. Those pulls use the node's container runtime credentials. On k3d, the installer writes them to `/etc/rancher/k3s/registries.yaml` only when it creates the cluster, so a cluster created for the community release does not have them.
+- Access to the chart registry: `ghcr.io` for the community release, or `registry.wso2.com` with the [registry credentials](../install-with-a-wso2-subscription.mdx#get-your-registry-credentials) for a Choreo Labs subscription.
+- Choreo Labs Subscription only: every cluster node can pull from `registry.wso2.com`. Pull Secrets cover the namespaces this guide names, but not the namespaces OpenChoreo creates for agent workloads. Those pulls use the node's container runtime credentials. On k3d, the installer writes them to `/etc/rancher/k3s/registries.yaml` only when it creates the cluster, so a cluster created for the community release does not have them.
 - `sqlite3` on the machine where you run the commands.
 - A maintenance window. Each gateway is unavailable while its controller is stopped and redeployed.
 
@@ -54,7 +54,7 @@ AMP_IMAGE_ARGS=()
 ```
 
 </TabItem>
-<TabItem value="subscription" label="WSO2 Subscription">
+<TabItem value="subscription" label="Choreo Labs Subscription">
 
 ```bash
 export PROJECT="<project>"
@@ -94,7 +94,7 @@ Replace `<gateway-cluster-context>` with the Kubernetes context of the cluster t
 
 Record each Helm release, namespace, chart version, and Kubernetes context. Record every APIGateway with its namespace. The quick-start installer names them `api-platform-<org>-<env>` in the `<org>-<env>` namespace, and an egress gateway `api-platform-<org>-<env>-egress` in the `<org>-<env>-egress` namespace.
 
-### WSO2 Subscription: sign in and create the pull Secrets
+### Choreo Labs Subscription: sign in and create the pull Secrets
 
 Skip this part for the community release.
 
@@ -202,7 +202,7 @@ Follow [Upgrade platform dependencies](./platform-dependencies.mdx) through its 
 
 Upgrade platform resources first. The target Agent Manager attaches a new `a2a-gateway-route` trait to A2A agents, and only the target platform resources chart defines it.
 
-For a WSO2 subscription, `AMP_IMAGE_ARGS` points `global.ampImageRegistry` at the `sts` path. Without it, `--reset-then-reuse-values` keeps the v1.0.0 value and the pods fail with `ImagePullBackOff`. Step 5 uses it too.
+For a Choreo Labs subscription, `AMP_IMAGE_ARGS` points `global.ampImageRegistry` at the `sts` path. Without it, `--reset-then-reuse-values` keeps the v1.0.0 value and the pods fail with `ImagePullBackOff`. Step 5 uses it too.
 
 ```bash
 helm upgrade amp-platform-resources \
@@ -268,7 +268,7 @@ helm show crds \
   | kubectl --context "$GATEWAY_CONTEXT" apply --server-side --force-conflicts -f -
 ```
 
-Upgrade the operator and pin the gateway chart and both gateway images. Setting only the chart version leaves the old images in place. For a WSO2 subscription, `GW_REGISTRY_ARGS` also points the operator at the registry, its credentials, and the gateway image repositories, which the existing release sets to `ghcr.io`.
+Upgrade the operator and pin the gateway chart and both gateway images. Setting only the chart version leaves the old images in place. For a Choreo Labs subscription, `GW_REGISTRY_ARGS` also points the operator at the registry, its credentials, and the gateway image repositories, which the existing release sets to `ghcr.io`.
 
 ```bash
 helm upgrade gateway-operator \
@@ -302,7 +302,7 @@ mkdir -p "$GW_DIR"
 GWC=$(kubectl --context "$GATEWAY_CONTEXT" get deploy -n "$GW_NS" -o name | grep gateway-controller)
 ```
 
-For a WSO2 subscription, check that this gateway can pull its new version before you stop the controller. Skip the check for the community release, whose gateway comes from `ghcr.io` without credentials. The redeploy at the end of this step pulls the gateway chart in the operator namespace and the gateway images in `$GW_NS`, both with `wso2-gateway-registry-credentials`. If a pull fails after the database is upgraded, the 1.2.1 controller restarts on a database it cannot read, and the gateway stays down until the pull is fixed. The check reads the chart with the `username` and `password` from the operator namespace's Secret, written to a temporary Helm registry configuration, so it tests the credentials the operator uses and not your own Helm sign-in. It does not sign in, so your saved registry credentials are not changed. It then starts two short-lived pods that only pull the images, and deletes them:
+For a Choreo Labs subscription, check that this gateway can pull its new version before you stop the controller. Skip the check for the community release, whose gateway comes from `ghcr.io` without credentials. The redeploy at the end of this step pulls the gateway chart in the operator namespace and the gateway images in `$GW_NS`, both with `wso2-gateway-registry-credentials`. If a pull fails after the database is upgraded, the 1.2.1 controller restarts on a database it cannot read, and the gateway stays down until the pull is fixed. The check reads the chart with the `username` and `password` from the operator namespace's Secret, written to a temporary Helm registry configuration, so it tests the credentials the operator uses and not your own Helm sign-in. It does not sign in, so your saved registry credentials are not changed. It then starts two short-lived pods that only pull the images, and deletes them:
 
 ```bash
 ok=true
@@ -434,7 +434,7 @@ kubectl --context "$GATEWAY_CONTEXT" logs -n "$GW_NS" "$GWC" \
   | grep -E 'Migrating database schema|Database schema migrated successfully|Database schema up to date|Loaded configurations|Loaded API keys|Control plane connection established'
 ```
 
-The images are `gateway-controller` and `gateway-runtime` at `$GW_VERSION`, from `$GW_REGISTRY` for a WSO2 subscription. On gateway 2026.09.24 the logs show schema version 5. On gateway 2026.10.0 they show `Migrating database schema` from version 5 to version 6, `Database schema migrated successfully`, and schema version 6. In both cases the configuration and API key counts match the counts before the upgrade. Invoke one agent through this gateway before you start the next gateway.
+The images are `gateway-controller` and `gateway-runtime` at `$GW_VERSION`, from `$GW_REGISTRY` for a Choreo Labs subscription. On gateway 2026.09.24 the logs show schema version 5. On gateway 2026.10.0 they show `Migrating database schema` from version 5 to version 6, `Database schema migrated successfully`, and schema version 6. In both cases the configuration and API key counts match the counts before the upgrade. Invoke one agent through this gateway before you start the next gateway.
 
 ## Step 8: Verify existing workloads
 
@@ -463,11 +463,11 @@ Do not mark the upgrade complete because Helm reported success.
 | APIGateway reports `Multi-Attach error for volume` | The old and new controller pods are on different nodes. Check that the controller Deployment uses the `Recreate` strategy, and delete the old controller pod. |
 | Migration job fails | Read the job logs before the 300-second cleanup. Fix the cause and rerun `helm upgrade amp`. The database stays at `0043`. |
 | Agent Manager images remain at v1.0.0 | An explicit image tag override in your values pins the old version. Remove it and rerun the upgrade. |
-| WSO2 Subscription: Helm fails with `401 Unauthorized` | Helm is not signed in to `registry.wso2.com`. Run the `helm registry login` command from Step 1 again. |
-| WSO2 Subscription: Agent Manager pods report `ImagePullBackOff` for an image under `registry.wso2.com/<project>/` without `sts` | The release kept the v1.0.0 `global.ampImageRegistry`. Once the failed upgrade finishes, rerun it with `"${AMP_IMAGE_ARGS[@]}"`. |
+| Choreo Labs Subscription: Helm fails with `401 Unauthorized` | Helm is not signed in to `registry.wso2.com`. Run the `helm registry login` command from Step 1 again. |
+| Choreo Labs Subscription: Agent Manager pods report `ImagePullBackOff` for an image under `registry.wso2.com/<project>/` without `sts` | The release kept the v1.0.0 `global.ampImageRegistry`. Once the failed upgrade finishes, rerun it with `"${AMP_IMAGE_ARGS[@]}"`. |
 | An agent's LLM calls return `401` through an LLM proxy created after the upgrade | The new LLM proxy expects the API key header set in its LLM Service Provider, and the agent sends `API-Key`. Send the header that the agent's LLM configuration shows in the Console. |
-| WSO2 Subscription: pods report `ImagePullBackOff` | The pod's namespace lacks `wso2-registry-credentials` (Agent Manager images) or `wso2-gateway-registry-credentials` (gateway images). Create it as in Step 1. For agent workloads, check the node's registry credentials (see Prerequisites). |
-| WSO2 Subscription: an APIGateway stays `Programmed=False` and the operator cannot pull the gateway chart | The operator namespace lacks `wso2-gateway-registry-credentials`, or the Secret has no `username` and `password` keys. Recreate it as in Step 1. If the operator reports the chart `not found`, `GW_REGISTRY` names a project that does not hold the gateway. Set it to one that does by running the Step 1 block again, so `GW_REGISTRY_ARGS` uses it too. Then run the Step 6 operator upgrade again, and repeat the Step 7 patch with a new annotation value, because the operator redeploys only when the spec changes. |
+| Choreo Labs Subscription: pods report `ImagePullBackOff` | The pod's namespace lacks `wso2-registry-credentials` (Agent Manager images) or `wso2-gateway-registry-credentials` (gateway images). Create it as in Step 1. For agent workloads, check the node's registry credentials (see Prerequisites). |
+| Choreo Labs Subscription: an APIGateway stays `Programmed=False` and the operator cannot pull the gateway chart | The operator namespace lacks `wso2-gateway-registry-credentials`, or the Secret has no `username` and `password` keys. Recreate it as in Step 1. If the operator reports the chart `not found`, `GW_REGISTRY` names a project that does not hold the gateway. Set it to one that does by running the Step 1 block again, so `GW_REGISTRY_ARGS` uses it too. Then run the Step 6 operator upgrade again, and repeat the Step 7 patch with a new annotation value, because the operator redeploys only when the spec changes. |
 | OpenChoreo calls return empty lists or `403` | The plane upgrade reverted the `client_id` entitlement patch. Re-apply it as described in [Upgrade platform dependencies](./platform-dependencies.mdx). |
 
 ## Recovery to v1.0.0

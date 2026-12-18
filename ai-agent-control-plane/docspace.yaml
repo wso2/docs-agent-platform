@@ -11,7 +11,7 @@ in: ai-agent-management
 home: agent-platform
 owners:
   team: api-management-docs
-repo: hevayo/docs-agent-platform
+repo: wso2/docs-agent-platform
 editLinks: false
 issues:
   repo: wso2/docs-api-platform

@@ -1,6 +1,5 @@
 # Page moves of AI Gateway (from → to, paths under docs/ without the extension).
-# The script tools/onboard-mkdocs/convert-api-platform.mjs adds a move when a page it wrote
-# moves; the old wso2.com/api-platform/docs addresses are mapped in the workspace's
-# api-platform-redirects.json, not here (the model's ticket 09).
+# Add a move here when a page moves. The old wso2.com/api-platform/docs addresses
+# are mapped by the site's Legacy map, not here.
 moves: []
 legacy: []

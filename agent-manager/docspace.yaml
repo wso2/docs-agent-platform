@@ -9,7 +9,7 @@ in: ai-agent-management
 home: agent-platform
 owners:
   team: agent-platform-docs
-repo: hevayo/docs-agent-platform
+repo: wso2/docs-agent-platform
 editLinks: true
 issues:
   repo: wso2/docs-agent-platform

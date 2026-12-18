@@ -3,43 +3,43 @@ sidebar_position: 36
 description: See what LLM requests cost and set spend limits, called budgets, for an organization, a project, or an agent.
 ---
 
-# Manage AI Costs with Budgets
+# FinOps
 
-Choreo Agent Manager records what every LLM request costs and shows the total by project, agent, model, and more. A budget sets a spend limit on that traffic. When spend reaches the limit, the Choreo AI Gateway either refuses new requests or only warns.
+FinOps is the practice of tracking and controlling what a service costs. In the Choreo AI Control Plane, it records what every LLM request costs and shows the total by project, agent, model, and more. A budget sets a spend limit on that traffic. When spend reaches the limit, the Choreo AI Gateway either refuses new requests or only warns.
 
 :::info Unreleased Feature
-Cost management requires an Agent Manager build that includes the cost management change and an AI Gateway release that supports budgets. These instructions describe the Next version.
+FinOps requires a Choreo AI Control Plane build that includes the FinOps change and an AI Gateway release that supports budgets. These instructions describe the Next version.
 :::
 
-## How Cost Management Works
+## How FinOps Works
 
 - Each [AI Gateway](../concepts/gateway.mdx) prices every LLM request it routes. It multiplies the token counts in the provider response by the price of the model. The [pricing catalog](#view-the-pricing-catalog) shows the prices the gateways use. All amounts are in US dollars.
-- The gateway reports the cost to Agent Manager. The Dashboard and the budget pages show what the gateways report.
-- You create budgets in Agent Manager. Agent Manager sends them to the gateways, and each gateway enforces them on the request path. The gateway answers a refused request itself.
+- The gateway reports the cost to the AI Control Plane. The Dashboard and the budget pages show what the gateways report.
+- You create budgets in the AI Control Plane. It sends them to the gateways, and each gateway enforces them on the request path. The gateway answers a refused request itself.
 - A budget belongs to the organization. The project and agent pages list the budgets that apply to them and can start a new budget for that project or agent.
 
 ## Prerequisites
 
-- An Agent Manager installation with at least one AI Gateway that supports budgets. A gateway release without budgets ignores them.
+- A Choreo AI Control Plane installation with at least one AI Gateway that supports budgets. A gateway release without budgets ignores them.
 - At least one [LLM service provider](./register-llm-service-provider.mdx) that agents call through the gateway.
 - An organization role with `amp:costs:read` to view costs and budgets, and `amp:costs:write` to create or change budgets. See [Permissions](#permissions).
 - For budget warnings, a notification channel and eventing. See [Configure Event Alerts](./configure-event-alerts.mdx).
 
-## Step 1: Check That Cost Management Is On
+## Step 1: Enable FinOps
 
-Cost management is on by default. In the Console, the left menu shows a **Cost management** group with **Dashboard**, **Budgets**, and **Pricing catalog**. Open a project or an agent to see the same group for that scope.
+FinOps is on by default. In the Console, the left menu shows a **Cost management** group with **Dashboard**, **Budgets**, and **Pricing catalog**. Open a project or an agent to see the same group for that scope.
 
-The `wso2-amp-api-platform-gateway-extension` Helm chart turns on cost tracking and budgets in the gateway configuration, so you do not set anything on the gateway. To turn cost management off in Agent Manager, see [Turn Off Cost Management](#turn-off-cost-management).
+The `wso2-amp-api-platform-gateway-extension` Helm chart turns on cost tracking and budgets in the gateway configuration, so you do not set anything on the gateway. To turn FinOps off in the AI Control Plane, see [Turn Off FinOps](#turn-off-finops).
 
 :::note
-Without Redis, a gateway keeps spend in memory. The spend restarts from zero when the gateway controller restarts. The Agent Manager charts do not configure Redis for budget spend.
+Without Redis, a gateway keeps spend in memory. The spend restarts from zero when the gateway controller restarts. The Helm charts do not configure Redis for budget spend.
 :::
 
-## Step 2: See What Your LLM Calls Cost
+## Step 2: View LLM Costs
 
 Go to **Cost management** → **Dashboard**.
 
-![Dashboard showing monthly LLM cost for the organization, stacked by project](../img/cost-management/cost-dashboard.png)
+![Dashboard with cost cards and a monthly cost chart grouped by project](../img/cost-management/cost-dashboard.png)
 
 The four cards at the top show:
 
@@ -58,9 +58,7 @@ Requests that carry no value for the chosen grouping appear as **Unattributed**.
 
 ### Requests Charged $0
 
-Some requests cost nothing in the totals because Agent Manager cannot price them. Select **Details** on the **Requests charged $0** card.
-
-![Requests charged $0 page listing models with missing prices and responses without token usage](../img/cost-management/unpriced-requests.png)
+Some requests cost nothing in the totals because the AI Control Plane cannot price them. Select **Details** on the **Requests charged $0** card.
 
 The page counts two reasons:
 
@@ -73,24 +71,18 @@ The table lists each model with its number of requests for both reasons. A budge
 
 Go to **Cost management** → **Pricing catalog**.
 
-![Pricing catalog listing models with input, output, and cached input prices](../img/cost-management/pricing-catalog.png)
-
 The catalog lists the prices in US dollars per 1 million tokens: **Input**, **Output**, and **Cached input**. You can search by model and filter by provider. The catalog is read-only in the Console.
 
-Gateways send their price file to Agent Manager after they connect. If two gateways send different prices for a model, the last file received wins. A model that a later file no longer lists stays in the catalog.
+Gateways send their price file to the AI Control Plane after they connect. If two gateways send different prices for a model, the last file received wins. A model that a later file no longer lists stays in the catalog.
 
 ## Step 3: Create a Budget
 
 1. Go to **Cost management** → **Budgets**.
 2. Select **Create budget**, then **Create manually**.
 
-![Budgets list with the status, warnings, and spend of each budget](../img/cost-management/budgets-list.png)
-
-### Enter the Details
+### Enter the General Details
 
 The first step of the form collects general details.
-
-![Create budget form, step 1 of 2, with name, handle, and description filled in](../img/cost-management/create-budget-details.png)
 
 | Field | Description |
 |---|---|
@@ -101,11 +93,11 @@ The first step of the form collects general details.
 
 Select **Next**.
 
-### Choose What the Budget Counts and Its Limit
+### Choose What the Budget Applies To and Set the Limit
 
 The second step has an **Applies to** section and a **Limit** section.
 
-![Create budget form, step 2 of 2, with a project filter, an agent filter, a per-agent limit, and warnings](../img/cost-management/create-budget-limit.png)
+![Second step of the budget form with filters, a separate limit per agent, enforcement, and warnings](../img/cost-management/create-budget-limit.png)
 
 **Applies to** decides which LLM usage the budget counts. With no filter, a budget counts all LLM usage in the organization. Select **Add filter** to narrow it.
 
@@ -128,7 +120,7 @@ The **Team**, **User**, and **Custom attribute** filters take a [CEL](https://ce
 request.Headers["x-cost-center"][0] == "retail"
 ```
 
-Agent Manager checks the expression when you save the budget and refuses one it cannot parse.
+The AI Control Plane checks the expression when you save the budget and refuses one it cannot parse.
 
 **Limit** decides how much a budget allows.
 
@@ -154,17 +146,15 @@ Select **Create budget**. The budget detail page opens.
 
 On a project or agent page, go to **Cost management** → **Budgets** and select **Add budget**. The dialog has the project or agent already filled in.
 
-![Add budget dialog for the Online Shop project with name, amount, period, enforcement, and warning fields](../img/cost-management/project-add-budget.png)
-
 Enter a **Name**, an **Amount**, a **Period**, and what happens when the limit is reached, and optionally **Warn at** values. Select **Advanced create** to continue in the full form with the same project or agent.
 
-## Step 4: Track and Change Budgets
+## Step 4: Track and Edit Budgets
 
 The **Budgets** list shows each budget with its amount, period, enforcement, spend this period, warning thresholds, and status. Use the search box to find a budget by name or label. The filter menu offers **All budgets**, **Active**, **Inactive**, and **Limit reached**.
 
 Select a budget to open its detail page.
 
-![Budget detail page for a budget that has reached its limit, with a full progress bar and warning markers](../img/cost-management/budget-detail.png)
+![Budget detail page of a budget that has reached its limit](../img/cost-management/budget-detail.png)
 
 | Section | Shows |
 |---|---|
@@ -175,8 +165,6 @@ Select a budget to open its detail page.
 | **Exemptions and alerts** | The exemptions, warning thresholds, and notification channels. |
 
 A budget with a separate limit also has a **Spend breakdown**. It lists each value with its own spend and limit.
-
-![Budget detail page with a spend breakdown listing one limit per agent](../img/cost-management/budget-spend-breakdown.png)
 
 On the detail page you can:
 
@@ -189,14 +177,12 @@ On the detail page you can:
 To create many budgets at once, go to **Cost management** → **Budgets**, select **Create budget**, then **Import from CSV**.
 
 1. Select **Download CSV template** to get the column names.
-2. Choose your file with **Select CSV file**. Agent Manager validates every row.
+2. Choose your file with **Select CSV file**. The AI Control Plane validates every row.
 3. Under **Duplicate budget handling**, choose what happens to a row whose budget already exists:
    - **Reject import**: the row fails and nothing is saved.
    - **Skip existing budgets**: the existing budget stays as it is.
    - **Update existing budgets**: the editable fields of the existing budget are replaced. The fixed fields must match.
 4. When validation passes, select **Import budgets**.
-
-![Import budgets dialog showing a validated CSV file with two budgets ready to create](../img/cost-management/import-budgets.png)
 
 If any row is invalid, nothing is saved. The dialog lists the failing rows and columns so that you can fix the file.
 
@@ -223,7 +209,7 @@ The columns work as follows:
 
 A file can have up to 500 rows and 1 MB.
 
-## Step 6: Manage Budgets with the API
+## Step 6: Use the REST API
 
 The REST API takes the same budget as the Console. Send a bearer token that carries the scopes in [Permissions](#permissions).
 
@@ -246,7 +232,7 @@ curl -X POST https://<agent-manager-host>/api/v1/orgs/<org>/budgets \
   }'
 ```
 
-The channel `finance-mail` must exist as an event destination in the organization. The reply is `201 Created` with the stored budget. Agent Manager adds the organization annotation, a `spec.budgetKey`, the status `active`, and the current period:
+The channel `finance-mail` must exist as an event destination in the organization. The reply is `201 Created` with the stored budget. The AI Control Plane adds the organization annotation, a `spec.budgetKey`, the status `active`, and the current period:
 
 ```json
 {
@@ -274,7 +260,7 @@ The channel `finance-mail` must exist as an event destination in the organizatio
 
 `status` also holds `createdAt`, `createdBy`, and `updatedAt`.
 
-Gateways count spend under `spec.budgetKey`. Agent Manager generates it from the handle. A create request may set its own key, which must be unique in the organization. A budget that you delete and create again with the same key continues the spend of the deleted one.
+Gateways count spend under `spec.budgetKey`. The AI Control Plane generates it from the handle. A create request may set its own key, which must be unique in the organization. A budget that you delete and create again with the same key continues the spend of the deleted one.
 
 The other operations use the same base path, `/api/v1/orgs/<org>`:
 
@@ -356,7 +342,7 @@ curl -H "Authorization: Bearer <token>" \
 
 Requests with no value for the grouping come back as a group whose `id` is `null`. To limit the costs, repeat `filter=type:value`, for example `filter=project:online-shop`.
 
-## What Happens When a Budget Is Reached
+## Budget Enforcement
 
 When spend reaches the **Block at** share of the amount, the gateway refuses new requests that the budget counts. The cost of a request is known only after the response, so spend can go slightly over the limit before requests are refused. The refusal looks like this:
 
@@ -379,7 +365,7 @@ A disabled budget neither counts nor blocks. The same holds for the traffic you 
 
 ## Budget Warnings
 
-A warning tells people that spend reached a threshold. For each threshold in **Warn at**, Agent Manager sends one message to every notification channel of the budget. A threshold fires once for each limit in each period, when spend first reaches it.
+A warning tells people that spend reached a threshold. For each threshold in **Warn at**, the AI Control Plane sends one message to every notification channel of the budget. A threshold fires once for each limit in each period, when spend first reaches it.
 
 A warning email has the subject **Agent Manager · Budget threshold crossed: Price Checker, daily** and this body:
 
@@ -396,14 +382,14 @@ After these lines, the message names the organization, the time, and the event. 
 Keep these points in mind:
 
 - A notification channel is an event destination. Create it under **Events** → **Destinations**, as described in [Configure Event Alerts](./configure-event-alerts.mdx).
-- Agent Manager sends warnings only when eventing is enabled.
+- The AI Control Plane sends warnings only when eventing is enabled.
 - Warnings appear in the event types as `budget.threshold_crossed`, in the **Budgets** group.
 - Editing a budget sends no warning. A disabled budget sends none.
 - To add or change the channels of a budget, you need `amp:events:read` as well as `amp:costs:write`. Keeping the existing channels needs only `amp:costs:write`.
 
 ## Permissions
 
-Three scopes control cost management:
+Three scopes control FinOps:
 
 | Scope | Grants |
 |---|---|
@@ -424,9 +410,9 @@ A caller without a cost scope gets `403` from every cost and budget endpoint. A 
 
 API key names appear in budgets and costs only to people who can open the lists that hold those keys. Everyone else sees **Other keys** instead of the name.
 
-Agent Manager records creating, updating, deleting, and importing budgets in its audit trail with the actions `budget:create`, `budget:update`, `budget:delete`, and `budget:import`. See the [Agent Manager Helm chart reference](../reference/helm-charts/wso2-agent-manager.mdx) for the audit settings.
+The AI Control Plane records creating, updating, deleting, and importing budgets in its audit trail with the actions `budget:create`, `budget:update`, `budget:delete`, and `budget:import`. See the [Helm chart reference](../reference/helm-charts/wso2-agent-manager.mdx) for the audit settings.
 
-## Turn Off Cost Management
+## Turn Off FinOps
 
 Set `costManagementEnabled` in your Helm values and apply them as you normally do:
 
@@ -440,8 +426,8 @@ The service reads this value as `COST_MANAGEMENT_ENABLED`. When it is `"false"`:
 
 - The Console hides the **Cost management** pages.
 - The budget, cost, and pricing endpoints answer `404`.
-- Agent Manager ignores what the gateways report.
-- Gateways keep enforcing the budgets they already have. You can change or delete those budgets only after you turn cost management on again.
+- The AI Control Plane ignores what the gateways report.
+- Gateways keep enforcing the budgets they already have. You can change or delete those budgets only after you turn FinOps on again.
 
 ## Limits
 
@@ -481,7 +467,7 @@ The service reads this value as `COST_MANAGEMENT_ENABLED`. When it is `"false"`:
 | `400` `REFERENCE_NOT_FOUND` | A filter names an environment or an API key that does not exist. |
 | `400` `CHANNEL_NOT_AVAILABLE` | A notification channel was not found or is not available to the budget. |
 | `403` | The token lacks the scope for the operation. |
-| `404` | The budget does not exist, or cost management is off. |
+| `404` | The budget does not exist, or FinOps is off. |
 | `409` `BUDGET_ALREADY_EXISTS` | A budget with this handle exists in the organization. |
 
 ## Next Steps

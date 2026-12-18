@@ -1,0 +1,87 @@
+---
+sidebar_position: 36
+description: "Create subscription plans, offer them on MCP Proxies, deprecate the plans you no longer offer, and delete the ones nothing uses."
+---
+
+# Manage Subscription Plans
+
+A subscription plan sets the limits a subscriber of an [MCP Proxy](./register-mcp-proxy.mdx) works within: tool-call, request, and token limits, each with one or more time windows, and custom conditions for a custom policy. WSO2 Agent Manager keeps plans for the organization, an MCP Proxy offers some of them, and subscribers subscribe to one of those plans in a developer portal.
+
+A plan you no longer offer is **deprecated**: its subscribers keep it, and nothing new can use it. Only a plan that nothing uses can be **deleted**, and only through the REST API.
+
+## Prerequisites
+
+- A role with the `subscription_plan:read`, `subscription_plan:create`, `subscription_plan:update`, and `subscription_plan:delete` permissions. `subscription_plan:delete` covers both deprecating and deleting a plan.
+- The `ai-hub` module turned on, for subscriptions, for plans that come from a developer portal, and for the MCP Proxy's **Subscription Plans** tab. Without it, you can still create, edit, and deprecate plans.
+
+## Step 1: Create a plan
+
+1. In the Console, open **Manage** > **Subscription Plans**.
+2. Click **Create plan**.
+3. Enter a **Plan name**. It must be unique in the organization, including the names of deprecated plans.
+4. Optional: enter a **Description (optional)**.
+5. Under **Conditions**, add the limits the plan allows.
+6. Click **Save**.
+
+A new organization starts with seven plans (tool calls and tokens, Bronze, Silver, and Gold, plus Unlimited), which you can edit or deprecate like any other. An organization that already exists doesn't get them. To turn them off, set `DEFAULT_SUBSCRIPTION_PLANS_ENABLED` to `false`.
+
+Once a plan has subscriptions, its name, conditions, and expiry are locked (`409 SUBSCRIPTION_PLAN_IN_USE`). Its description and status can still change. To change what subscribers get, create a new plan.
+
+## Step 2: Offer the plan on an MCP Proxy
+
+1. Open the MCP Proxy and select its **Subscription Plans** tab.
+2. Select the plans the proxy offers. Only an active plan that is not deprecated can be added.
+3. Attach the `subscription-validation` v2 and `subscription-tool-ratelimit` v1 policies to every endpoint, and save to deploy them.
+
+Offering a plan does not attach the policies. Without them, nothing is enforced.
+
+## Step 3: Deprecate a plan
+
+Deprecate a plan you no longer want to offer. The Console deprecates plans and does not delete them.
+
+1. On **Subscription Plans**, click the plan's **Deprecate** icon. The dialog says how many MCP Proxies offer the plan.
+2. In **Type the plan name to confirm**, enter the plan's name.
+3. Click **Deprecate**.
+
+A deprecated plan:
+
+- keeps working for the subscriptions already on it, and gateways keep it;
+- cannot be edited, offered on another MCP Proxy, or subscribed to again;
+- stays on the MCP Proxies that already offer it until you remove it there. Once removed, it cannot be added back.
+
+Deprecating a plan cannot be undone. Deprecating a deprecated plan changes nothing.
+
+Through the REST API, send the plan's ID (its handle, the same value `GET /subscription-plans/{subscriptionPlanId}` takes) in the body:
+
+```bash
+curl -X POST "https://<agent-manager-host>/api/v1/subscription-plans/deprecate" \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"id": "gold"}'
+```
+
+The response is the deprecated plan.
+
+## Step 4: Delete a plan nothing uses
+
+Delete a plan only through the REST API, and only while nothing uses it: it has no subscriptions, no developer portal listing (draft or published) offers it, and no MCP Proxy offers it.
+
+```bash
+curl -X DELETE "https://<agent-manager-host>/api/v1/subscription-plans/gold" \
+  -H "Authorization: Bearer <token>"
+```
+
+- `204`: the plan is deleted, and the organization's gateways are told to drop it. The response has no body.
+- `409 SUBSCRIPTION_PLAN_IN_USE`: something uses the plan, so it is kept. Deprecate it instead. A delete gets this answer too while usage can't be checked, that is, while the `ai-hub` or `ai-gateway` module is off.
+
+## Plans from a developer portal
+
+A developer portal sends its plan changes to Agent Manager by webhook, which the `ai-hub` module applies:
+
+| Portal event | Effect in Agent Manager |
+|---|---|
+| `subscription_plan.created`, `subscription_plan.updated` | The plan is created or updated. |
+| `subscription_plan.deprecated` | The plan is deprecated. Later changes to it from the portal are ignored. |
+| `subscription_plan.deleted` | The plan is deleted. A plan that has subscriptions, a developer portal listing, or an MCP Proxy offer is deprecated instead, as is any plan while usage can't be checked. |
+
+Only a plan that came from that portal follows its deprecations and deletions. A plan made in Agent Manager, or at another portal, with the same handle is left as it is. The portal can't create a plan with the handle of a plan made elsewhere (`409 SUBSCRIPTION_PLAN_ORIGIN_CONFLICT`).

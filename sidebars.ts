@@ -154,6 +154,7 @@ const sidebars: SidebarsConfig = {
           items: [
             'guides/authorize-agent-access-to-mcp-tools',
             'guides/configure-agent-mcp-proxies',
+            'guides/manage-subscription-plans',
             'guides/use-agentid-in-platform-hosted-agents',
             'guides/retrieve-agentid-for-externally-hosted-agents',
             'guides/set-up-obo-for-an-agent',

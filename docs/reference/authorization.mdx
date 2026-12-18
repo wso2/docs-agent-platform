@@ -253,6 +253,19 @@ Project-level subscriptions use `amp:project:read` and `amp:project:update`. Age
 </details>
 
 <details>
+<summary><strong>Costs</strong></summary>
+
+| Scope | Grants |
+| --- | --- |
+| `amp:costs:read` | View AI costs, the model price catalog, and budgets with their spend |
+| `amp:costs:write` | Create, update, enable, disable, and import budgets |
+| `amp:costs:delete` | Delete budgets |
+
+Choosing or changing the notification channels of a budget also needs `amp:events:read`. See [Manage AI Costs with Budgets](../guides/manage-ai-costs-with-budgets.mdx).
+
+</details>
+
+<details>
 <summary><strong>Shadow Agent Discovery</strong></summary>
 
 | Scope | Grants |
@@ -372,6 +385,7 @@ Rather than grant scopes one at a time, AMP ships four predefined roles. Each bu
 | MCP servers | Full | Read, connect, configure guardrail, manage API keys | Full | Full |
 | MCP proxy scopes | Full | View | Full | Full |
 | LLM proxies | Full | Full | — | — |
+| Costs and budgets | Full | View | Full | Full |
 | Agent kinds | Full | Full | View | View |
 | Evaluators | Full | View | Full | View |
 | Agents (lifecycle) | Full | Create, read, update, delete, build, act on non-production environments, suspend, manage tokens & API keys | Read, build, act on non-production environments, suspend, manage API keys | Read, build, act on all environments, suspend, manage API keys |

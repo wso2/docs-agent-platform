@@ -134,6 +134,7 @@ const sidebars: SidebarsConfig = {
               label: 'LLM Service Providers',
             },
             'guides/configure-agent-llm-configuration',
+            'guides/manage-ai-costs-with-budgets',
             {
               type: 'doc',
               id: 'guides/register-mcp-proxy',

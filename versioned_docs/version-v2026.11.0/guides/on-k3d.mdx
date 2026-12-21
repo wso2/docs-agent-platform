@@ -16,7 +16,7 @@ Use the **Run One Command** tab under [Install](#install): one script creates th
 :::
 
 :::info Short-term support (STS) release
-2026.11.0 is a short-term support (STS) release available for evaluation. Agent Manager's charts and images, including the API Platform gateway, are hosted on `registry.wso2.com` and require registry credentials. To obtain these credentials, download Agent Manager from the [WSO2 website](https://wso2.com/products/downloads/?product=wso2agentmanager&package=quickstart) to receive them by email, or use the credentials provided with your WSO2 subscription. Other components, such as OpenChoreo and the Gateway Operator chart, are hosted on public registries such as `ghcr.io`. See [About the STS Release](./install-with-a-wso2-subscription.mdx) for more information.
+2026.11.0 is a short-term support (STS) release available for evaluation. Agent Manager's charts and images, including the Choreo AI gateway, are hosted on `registry.wso2.com` and require registry credentials. To obtain these credentials, download Agent Manager from the [Choreo Labs website](https://wso2.com/products/downloads/?product=wso2agentmanager&package=quickstart) to receive them by email, or use the credentials provided with your Choreo Labs subscription. Other components, such as OpenChoreo and the Gateway Operator chart, are hosted on public registries such as `ghcr.io`. See [About the STS Release](./install-with-a-wso2-subscription.mdx) for more information.
 :::
 
 :::info Stronger agent isolation tiers
@@ -110,7 +110,7 @@ Pick how you want to install it:
 One script creates the cluster and installs every plane, plus Agent Manager. Pick your project and version to build the command:
 
 - **Project**: `wso2-agent-manager` for a subscription, or `wso2-agent-manager-evaluations` for an evaluation.
-- **Version**: the newest update is selected. Pick an earlier version only if WSO2 asked you to install it.
+- **Version**: the newest update is selected. Pick an earlier version only if Choreo Labs asked you to install it.
 
 <K3dInstallCommand />
 
@@ -121,7 +121,7 @@ The script:
 1. Checks that Docker is running and that k3d, kubectl, Helm, curl, tar, and lsof are installed.
 2. Signs in to `registry.wso2.com` with your registry credentials and finds your version: the one you named with `--version`, or the newest one published.
 3. Downloads the `2026.11.0` release bundle into `~/.wso2-agent-manager/subscription/<project>/<image tag>/`.
-4. Creates the `amp-local` k3d cluster and installs the four OpenChoreo planes and Agent Manager, pulling the Agent Manager charts and images and the API Platform gateway from the registry. These are the same steps as the **Guided Install** tab.
+4. Creates the `amp-local` k3d cluster and installs the four OpenChoreo planes and Agent Manager, pulling the Agent Manager charts and images and the Choreo AI gateway from the registry. These are the same steps as the **Guided Install** tab.
 5. Prints the console URL, the `admin` login, and the version it installed when it finishes.
 
 The install takes about 15-20 minutes, and it is safe to rerun if it stops part way. On Colima, the script sets `K3D_FIX_DNS=0` for you.
@@ -300,7 +300,7 @@ EOF
 
 Set these variables before continuing. They are used by the remaining Phase 1 steps and all of Phase 2.
 
-Replace `<version>` and `<project>` with your values from [About the STS Release](./install-with-a-wso2-subscription.mdx). The version is `2026.11.0` for the release, or `2026.11.0-u<N>` for update N; the release bundle from Step 0 serves both. `GATEWAY_REGISTRY` is where Phase 2 pulls the API Platform gateway from.
+Replace `<version>` and `<project>` with your values from [About the STS Release](./install-with-a-wso2-subscription.mdx). The version is `2026.11.0` for the release, or `2026.11.0-u<N>` for update N; the release bundle from Step 0 serves both. `GATEWAY_REGISTRY` is where Phase 2 pulls the Choreo AI gateway from.
 
 ```bash
 export VERSION="<version>"
@@ -790,7 +790,7 @@ With OpenChoreo running, you can now install the Agent Manager components — th
 
 ### Provision Thunder Identity Provider for the Default Environment
 
-Every Environment needs its own dedicated Thunder ID instance. This is separate from the platform Thunder installed in Phase 1, which only handles console and API login. This instance is what issues each agent its own OAuth2 credential (AgentID) in that Environment. Agents can still be created without it, but they will never get an AgentID there — Agent Manager keeps retrying and failing in the background, and the API Platform Gateway Extension silently skips registering its ThunderKeyManager identity provider, so the Identity Providers page stays empty with no error anywhere in the platform. Run this once the Agent Manager API is reachable at `${API_PUBLIC_URL}`:
+Every Environment needs its own dedicated Thunder ID instance. This is separate from the platform Thunder installed in Phase 1, which only handles console and API login. This instance is what issues each agent its own OAuth2 credential (AgentID) in that Environment. Agents can still be created without it, but they will never get an AgentID there — Agent Manager keeps retrying and failing in the background, and the Choreo AI Gateway Extension silently skips registering its ThunderKeyManager identity provider, so the Identity Providers page stays empty with no error anywhere in the platform. Run this once the Agent Manager API is reachable at `${API_PUBLIC_URL}`:
 
 ```bash
 ENV_NAME=default \
@@ -1043,5 +1043,5 @@ All Agent Manager-specific configuration files used in this guide:
 | [values-op.yaml](https://raw.githubusercontent.com/wso2/agent-manager/amp/v2026.11.0/deployments/single-cluster/values-op.yaml) | Observability Plane — standalone OpenSearch, AMP Thunder OIDC |
 | [values-openbao.yaml](https://raw.githubusercontent.com/wso2/agent-manager/amp/v2026.11.0/deployments/single-cluster/values-openbao.yaml) | OpenBao — dev mode, Kubernetes auth, pre-seeded secrets |
 | [oc-collector-configmap.yaml](https://raw.githubusercontent.com/wso2/agent-manager/amp/v2026.11.0/deployments/values/oc-collector-configmap.yaml) | Custom OTel Collector ConfigMap for trace ingestion |
-| [wso2-amp-api-platform-gateway-extension](https://github.com/wso2/agent-manager/tree/amp/v2026.11.0/deployments/helm-charts/wso2-amp-api-platform-gateway-extension) | API Platform Gateway Helm chart (includes gateway config, bootstrap, CR) |
+| [wso2-amp-api-platform-gateway-extension](https://github.com/wso2/agent-manager/tree/amp/v2026.11.0/deployments/helm-charts/wso2-amp-api-platform-gateway-extension) | Choreo AI Gateway Helm chart (includes gateway config, bootstrap, CR) |
 | [otel-collector-rest-api.yaml](https://raw.githubusercontent.com/wso2/agent-manager/amp/v2026.11.0/deployments/values/otel-collector-rest-api.yaml) | OTel Collector REST API resource |

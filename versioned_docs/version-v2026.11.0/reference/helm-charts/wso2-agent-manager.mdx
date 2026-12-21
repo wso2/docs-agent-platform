@@ -4,7 +4,7 @@ title: Agent Manager
 
 # Agent Manager
 
-Helm chart for WSO2 Agent Management Platform - Deploy, manage, and govern AI agents at scale
+Helm chart for Choreo AI & Agent Management - Deploy, manage, and govern AI agents at scale
 
 ```bash
 helm install agent-manager oci://registry.wso2.com/<project>/sts/helm-charts/wso2-agent-manager \
@@ -238,7 +238,7 @@ helm install agent-manager oci://registry.wso2.com/<project>/sts/helm-charts/wso
 | `console.livenessProbe` | Health checks | null | `null` |
 | `console.readinessProbe` | Readiness probe for the console. Unset uses the image default. | null | `null` |
 | `console.config` | Frontend configuration | object |  |
-| `console.config.agentManagerInternalBaseUrl` | Cluster-internal URLs the API Platform Gateway uses to reach Agent Manager when add-environment.sh installs a new gateway. The Create Environment drawer pipes these into the rendered curl\|bash command so the gateway is configured for in-cluster service discovery. | string | `"http://amp-api.wso2-amp.svc.cluster.local:9000"` |
+| `console.config.agentManagerInternalBaseUrl` | Cluster-internal URLs the Choreo AI Gateway uses to reach Agent Manager when add-environment.sh installs a new gateway. The Create Environment drawer pipes these into the rendered curl\|bash command so the gateway is configured for in-cluster service discovery. | string | `"http://amp-api.wso2-amp.svc.cluster.local:9000"` |
 | `console.config.agentManagerInternalCpHost` | In-cluster address the console's server-side calls use. | string | `"amp-api-gateway-manager.wso2-amp.svc.cluster.local:9243"` |
 | `console.config.ampVersion` | Agent Manager release version — pins the deployment-script git tag (amp/vX.Y.Z). Placeholder is substituted with the real release version by the release pipeline (.github/scripts/update-helm-charts.sh); dev builds fall back to main. | string | `"2026.11.0"` |
 | `console.config.apiBaseUrl` | Backend API URLs (will be auto-configured if empty) Routed through the OpenChoreo control-plane gateway (see ocIngress). | string | `"http://api.amp.localhost:8080"` |

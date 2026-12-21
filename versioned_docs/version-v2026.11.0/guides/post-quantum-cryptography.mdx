@@ -163,7 +163,7 @@ Keep `X25519` and `P-256` in the list, so that clients without hybrid support ca
 
 When the AI Gateway calls an LLM Service Provider or an MCP server, its router offers only the classical groups `X25519` and `P-256`.
 
-The router supports hybrid through the `router.upstream.tls.ecdh_curves` setting. See the API Platform [router TLS configuration](https://wso2.com/api-platform/docs/api-gateway/2026.10.0/setup/ports-and-tls-configuration/#enabling-it-on-the-router). The gateway chart that Agent Manager installs does not expose this setting yet, and it cannot be added through the chart's `config_toml` value. These calls stay classical for now.
+The router supports hybrid through the `router.upstream.tls.ecdh_curves` setting. See the API Management [router TLS configuration](https://wso2.com/api-platform/docs/api-gateway/2026.10.0/setup/ports-and-tls-configuration/#enabling-it-on-the-router). The gateway chart that Agent Manager installs does not expose this setting yet, and it cannot be added through the chart's `config_toml` value. These calls stay classical for now.
 
 ## Verify
 

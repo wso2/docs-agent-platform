@@ -202,7 +202,7 @@ By applying guardrails, you can enforce security and compliance policies such as
 
 For example, you can configure a PII Masking Regex policy on the provider's **Guardrails** tab to prevent Personally Identifiable Information (PII) from reaching the Anthropic API. If a user submits a prompt containing PII, the policy evaluates the request against defined patterns and redacts the matches before they reach the Anthropic API.
 
-[![Claude Code terminal showing phone number redacted as asterisks after PII masking guardrail intercepts prompt](../../../assets/img/guides/ai-coding-assistants/configure-claude-code/claude-code-guardrail-redacted-example.png)](../../img/guides/ai-coding-assistants/configure-claude-code/claude-code-guardrail-redacted-example.png)
+![Claude Code terminal showing phone number redacted as asterisks after PII masking guardrail intercepts prompt](../../../assets/img/guides/ai-coding-assistants/configure-claude-code/claude-code-guardrail-redacted-example.png)
 
 For more information on the PII Masking Regex policy, see the [Policy Hub](https://wso2.com/api-platform/policy-hub/policies/pii-masking-regex).
 
@@ -214,7 +214,7 @@ For example, set a consumer-level token limit on the provider's **Rate Limiting*
 
 This helps control token consumption and avoid unexpected costs.
 
-[![Claude Code terminal showing prompt retrying with message "Retrying in 2s attempt 6/10" after rate limit reached](../../../assets/img/guides/ai-coding-assistants/configure-claude-code/claude-code-rate-limit-example.png)](../../img/guides/ai-coding-assistants/configure-claude-code/claude-code-rate-limit-example.png)
+![Claude Code terminal showing prompt retrying with message "Retrying in 2s attempt 6/10" after rate limit reached](../../../assets/img/guides/ai-coding-assistants/configure-claude-code/claude-code-rate-limit-example.png)
 
 ### Prompt Decorator
 
@@ -224,10 +224,10 @@ As an example, you can configure a Prompt Decorator on the provider's **Guardrai
 
 The following screenshot shows Claude Code responding to a prompt with no Prompt Decorator.
 
-[![Claude Code terminal showing lengthy capability list response to "Hello! What can you do?" prompt](../../../assets/img/guides/ai-coding-assistants/configure-claude-code/claude-code-prompt-decorator-example.png)](../../img/guides/ai-coding-assistants/configure-claude-code/claude-code-prompt-decorator-example.png)
+![Claude Code terminal showing lengthy capability list response to "Hello! What can you do?" prompt](../../../assets/img/guides/ai-coding-assistants/configure-claude-code/claude-code-prompt-decorator-example.png)
 
 The following screenshot shows Claude Code responding to that same prompt with a Prompt Decorator configured to append the following decoration: "Be very concise. Use as little words as possible when answering."
 
-[![Claude Code terminal showing short bulleted response after brevity Prompt Decorator is applied](../../../assets/img/guides/ai-coding-assistants/configure-claude-code/claude-code-prompt-decorator-example-2.png)](../../img/guides/ai-coding-assistants/configure-claude-code/claude-code-prompt-decorator-example-2.png)
+![Claude Code terminal showing short bulleted response after brevity Prompt Decorator is applied](../../../assets/img/guides/ai-coding-assistants/configure-claude-code/claude-code-prompt-decorator-example-2.png)
 
 For more information on the Prompt Decorator policy, see the [Policy Hub](https://wso2.com/api-platform/policy-hub/policies/prompt-decorator).

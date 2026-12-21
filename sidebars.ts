@@ -84,6 +84,7 @@ const sidebars: SidebarsConfig = {
           label: 'Evaluation & Observability',
           collapsed: true,
           items: [
+            'guides/set-up-traces-and-evaluation',
             'guides/custom-evaluators',
             'guides/evaluation-monitors',
             'guides/configure-event-alerts',

@@ -65,6 +65,8 @@ Each change on the **Policies** tab is saved, and deployed to the endpoint's gat
 
 Every plan, even an unlimited one, needs `subscription-validation` v2.
 
+On an MCP Proxy, only a plan's tool-call limits are enforced. Its request and token limits aren't: the MCP Proxy policies don't include a policy that enforces them.
+
 ## Step 3: Deprecate a plan
 
 Deprecate a plan you no longer want to offer. The Console deprecates plans and does not delete them.

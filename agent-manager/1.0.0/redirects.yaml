@@ -1,5 +1,5 @@
 # Page moves (from → to, both page paths) and legacy URL maps.
-# Converted from wso2/docs-agent-platform@74831a7; edit it here.
+# Converted from wso2/docs-agent-platform main@006a144. Each sync with main writes this file again: see the README.
 moves: []
 legacy:
   - from: https://wso2.com/agent-platform/docs/v1.0.0/get-started/what-is-amp/
@@ -78,6 +78,10 @@ legacy:
     to: guides/installation/on-your-environment
   - from: https://wso2.com/agent-platform/docs/latest/guides/on-your-environment/
     to: guides/installation/on-your-environment
+  - from: https://wso2.com/agent-platform/docs/v1.0.0/guides/post-quantum-cryptography/
+    to: guides/installation/post-quantum-cryptography
+  - from: https://wso2.com/agent-platform/docs/latest/guides/post-quantum-cryptography/
+    to: guides/installation/post-quantum-cryptography
   - from: https://wso2.com/agent-platform/docs/v1.0.0/guides/on-a-vm/
     to: guides/installation/on-a-vm
   - from: https://wso2.com/agent-platform/docs/latest/guides/on-a-vm/

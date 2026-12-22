@@ -5,5 +5,5 @@ docSpace: agent-manager
 id: 2026.11.0
 name: Agent Manager 2026.11.0
 variables:
-  productName: WSO2 Agent Manager
+  productName: Choreo Agent Manager
   releaseVersion: 2026.11.0

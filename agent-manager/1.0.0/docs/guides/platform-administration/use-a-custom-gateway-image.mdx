@@ -7,7 +7,7 @@ sidebar_position: 8
 
 A gateway's policy set is fixed when its image is built. To add your own policy, you build a gateway image that includes it, then point your Agent Manager deployment at that image.
 
-This guide covers the second half: taking an image you have already built and published, and getting its policies through to the console. For building the image itself, see [Customizing Gateway Policies](https://github.com/wso2/api-platform/blob/main/docs/cli/customizing-gateway-policies.md) in the WSO2 API Platform documentation, which covers the `ap gateway image build` command and the `build.yaml` file that lists your policies.
+This guide covers the second half: taking an image you have already built and published, and getting its policies through to the console. For building the image itself, see [Customizing Gateway Policies](https://github.com/wso2/api-platform/blob/main/docs/cli/customizing-gateway-policies.md) in the Choreo API Management documentation, which covers the `ap gateway image build` command and the `build.yaml` file that lists your policies.
 
 ## Two Helm Releases Per Environment
 
@@ -233,7 +233,7 @@ The `count` the controller loads, the `totalCount` in the build manifest, and th
 
 Custom policies do not appear in the **MCP policy picker**, even when every gateway reports them correctly.
 
-The MCP picker intersects the gateway-reported list with the public WSO2 Policy Hub catalog, so a policy that is not published to the Hub is filtered out. The LLM guardrail picker does not do this. It treats the gateway-reported list as authoritative, which is why custom guardrails appear there.
+The MCP picker intersects the gateway-reported list with the public Policy Hub catalog, so a policy that is not published to the Hub is filtered out. The LLM guardrail picker does not do this. It treats the gateway-reported list as authoritative, which is why custom guardrails appear there.
 
 A custom MCP policy can still be applied through the API; it is only absent from the console picker.
 

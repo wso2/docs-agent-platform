@@ -1,11 +1,11 @@
 ---
-title: API Platform Gateway Extension
-description: A Helm chart to deploy and auto-register the unified API Platform Gateway for the Agent Management Platform.  # generated from the first paragraph; a writer should improve it
+title: Choreo AI Gateway Extension
+description: A Helm chart to deploy and auto-register the unified Choreo AI Gateway for the Agent Management Platform.  # generated from the first paragraph; a writer should improve it
 type: reference
 sidebar_position: 2
 ---
 
-A Helm chart to deploy and auto-register the unified API Platform Gateway for the Agent Management Platform.
+A Helm chart to deploy and auto-register the unified Choreo AI Gateway for the Agent Management Platform.
 
 ```bash
 helm install amp-api-platform-gateway-extension oci://ghcr.io/wso2/helm-charts/wso2-amp-api-platform-gateway-extension \
@@ -32,7 +32,7 @@ helm install amp-api-platform-gateway-extension oci://ghcr.io/wso2/helm-charts/w
 
 | Parameter | Description | Type | Default |
 |---|---|---|---|
-| `apiGateway` | Runtime configuration for the API Platform Gateway. | object |  |
+| `apiGateway` | Runtime configuration for the Choreo AI Gateway. | object |  |
 | `apiGateway.namespace` | Namespace where the APIGateway CR is created. Must be the same namespace where the gateway-operator is watching. For per-org-env namespace isolation set this to "&lt;org&gt;-&lt;env&gt;" (add-environment.sh passes it via --set apiGateway.namespace=...). | string | `"openchoreo-data-plane"` |
 | `apiGateway.controlPlane` | Control plane connection: points to Agent Manager's gateway management port (9243) | object |  |
 | `apiGateway.controlPlane.host` | In-cluster address of the control plane. | string | `"amp-api-gateway-manager.wso2-amp.svc.cluster.local:9243"` |

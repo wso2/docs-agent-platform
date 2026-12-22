@@ -21,6 +21,14 @@ git log --oneline docs-v2-cutover/main..origin/main
 git log --oneline docs-v2-cutover/cloud-v2-dev..origin/cloud-v2-dev
 ```
 
+### Agent Manager is synced from `main`
+
+The pages of Agent Manager (`agent-manager/1.0.0/` and `agent-manager/2026.11.0/`) are the exception: for now they are still written on `main`, in `versioned_docs/version-v1.0.0/` and `versioned_docs/version-v2026.11.0/`, and a sync converts them into `docs-v2`. Keep writing them on `main`. Do not edit the files under `agent-manager/*/docs`, `assets` or `partials` here, or `redirects.yaml`: the next sync writes them again and your change is lost. The manifests (`docspace.yaml`, `edition.yaml`) are edited here.
+
+Last synced with `main` at `006a144` (2026-12-21).
+
+This ends when the Agent Manager team moves its writing to `docs-v2`.
+
 AI Gateway and AI & Agent Control Plane came from `wso2/docs-api-platform` (`main` merged with `unified-main-common`; tags `docs-v2-cutover/main` and `docs-v2-cutover/unified-main-common` there). Write them here now.
 
 ## Layout

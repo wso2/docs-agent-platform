@@ -29,11 +29,41 @@ Once a plan has subscriptions, its name, conditions, and expiry are locked (`409
 
 ## Step 2: Offer the plan on an MCP Proxy
 
-1. Open the MCP Proxy and select its **Subscription Plans** tab.
-2. Select the plans the proxy offers. Only an active plan that is not deprecated can be added.
-3. Attach the `subscription-validation` v2 and `subscription-tool-ratelimit` v1 policies to every endpoint, and save to deploy them.
+An MCP Proxy offers plans on its **Subscription Plans** tab. The plans apply to all of the proxy's endpoints.
 
-Offering a plan does not attach the policies. Without them, nothing is enforced.
+1. Open the MCP Proxy and select its **Subscription Plans** tab.
+
+    The tab shows each plan as a card, with its name, its expiry date (**Expires** _date_) if it has one, and its description. The plans the proxy already offers come first. A summary shows how many are offered, for example **2 of 5 plans offered**. Use **Search plans** to find a plan by name or description.
+
+2. Select the card of each plan the proxy should offer, and clear the ones it should no longer offer.
+3. Click **Save**. Saving deploys the proxy to its gateways with the new plans. To undo your changes instead, click **Discard**.
+
+If the organization has no active plans, the tab shows **No active subscription plans**, with **Go to Subscription Plans**.
+
+### Which plans you can offer
+
+| Plan | On the tab |
+|---|---|
+| Active, not expired, and not deprecated | Listed, and can be offered. |
+| Inactive, expired, or deprecated, and not offered by the proxy | Not listed. It can't be offered. |
+| Already offered by the proxy, and later made inactive, expired, or deprecated | Stays offered, with an **Inactive**, **Expired**, or **Deprecated** chip, and keeps serving the proxy's subscribers until you remove it. |
+
+When you clear a plan that is inactive, expired, or deprecated, the **Remove this plan?** dialog warns that once you save, you can't offer it on this MCP Proxy again. An inactive plan can be offered again after it is activated. Click **Remove** to continue, or **Cancel** to keep the plan. Until you save, **Discard** brings it back.
+
+If a plan you selected expires before you save, saving fails with _plan_ **can't be offered any more**. Clear it, and save again.
+
+The tab is read-only, and shows only the plans the proxy offers, when you don't have permission to update the MCP Proxy, or when an AI Gateway manages the proxy.
+
+### Attach the policies that enforce the plans
+
+Offering a plan doesn't attach the policies that enforce it. Without them, the gateway doesn't check subscriptions or limit them. On the proxy's **Policies** tab, for each endpoint:
+
+1. Add `subscription-validation` v2 first. It checks that the caller has an active subscription, and it must come before the rate-limit policy. Subscribers send their subscription token in the `Subscription-Key` header.
+2. If an offered plan has a tool-call condition, add `subscription-tool-ratelimit` v1. It limits tool calls to the plan's quota.
+
+Each change on the **Policies** tab is saved, and deployed to the endpoint's gateways, as you make it.
+
+Every plan, even an unlimited one, needs `subscription-validation` v2.
 
 ## Step 3: Deprecate a plan
 

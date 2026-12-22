@@ -1,5 +1,5 @@
 # Page moves (from → to, both page paths) and legacy URL maps.
-# Converted from wso2/docs-agent-platform@74831a7; edit it here.
+# Converted from wso2/docs-agent-platform main@006a144. Each sync with main writes this file again: see the README.
 moves: []
 legacy:
   - from: https://wso2.com/agent-platform/docs/v2026.11.0/get-started/what-is-amp/
@@ -42,16 +42,28 @@ legacy:
     to: guides/installation/on-your-environment
   - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/production-recommendations/
     to: guides/installation/production-recommendations
+  - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/post-quantum-cryptography/
+    to: guides/installation/post-quantum-cryptography
   - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/cli-installation/
     to: guides/installation/cli-installation
   - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/deploy-an-a2a-agent/
     to: guides/deploy-an-a2a-agent
   - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/register-an-external-a2a-agent/
     to: guides/register-an-external-a2a-agent
+  - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/shadow-agent-discovery/
+    to: guides/agent-registry-and-discovery/shadow-agent-discovery
+  - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/agent-registry/
+    to: guides/agent-registry-and-discovery/agent-registry
   - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/custom-evaluators/
     to: guides/evaluation-and-observability/custom-evaluators
   - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/evaluation-monitors/
     to: guides/evaluation-and-observability/evaluation-monitors
+  - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/configure-event-alerts/
+    to: guides/evaluation-and-observability/configure-event-alerts
+  - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/configure-monitor-alerts/
+    to: guides/evaluation-and-observability/configure-monitor-alerts
+  - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/notification-service-urls/
+    to: guides/evaluation-and-observability/notification-service-urls
   - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/configure-trace-sampling/
     to: guides/evaluation-and-observability/configure-trace-sampling
   - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/observe-openclaw-agents/
@@ -72,6 +84,8 @@ legacy:
     to: guides/platform-administration/upgrades
   - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/upgrades/from-v1-0-0/
     to: guides/platform-administration/upgrades/from-v1-0-0
+  - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/upgrades/between-sts-versions/
+    to: guides/platform-administration/upgrades/between-sts-versions
   - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/upgrades/platform-dependencies/
     to: guides/platform-administration/upgrades/platform-dependencies
   - from: https://wso2.com/agent-platform/docs/v2026.11.0/guides/register-llm-service-provider/

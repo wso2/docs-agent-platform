@@ -15,8 +15,8 @@ Both environments and deployment pipelines live under the **Infrastructure** sec
 
 ## Prerequisites
 
-- Admin access to the WSO2 Agent Manager Console.
-- A terminal with `kubectl` and `helm` configured against your cluster (environments are provisioned and removed by a script that installs/uninstalls an API Platform Gateway via Helm).
+- Admin access to the Choreo Agent Manager Console.
+- A terminal with `kubectl` and `helm` configured against your cluster (environments are provisioned and removed by a script that installs/uninstalls a Choreo AI Gateway via Helm).
 - At least one [AI Gateway](../../concepts/gateway.mdx) active. The installer registers one per environment.
 
 ---
@@ -25,7 +25,7 @@ Both environments and deployment pipelines live under the **Infrastructure** sec
 
 ### Navigate to Environments
 
-1. Log in to the WSO2 Agent Manager Console.
+1. Log in to the Choreo Agent Manager Console.
 2. Go to the organization level by closing the projects section in the top navigation.
 3. In the left sidebar, click **Environments** under the **INFRASTRUCTURE** section.
 
@@ -33,7 +33,7 @@ Both environments and deployment pipelines live under the **Infrastructure** sec
 
 ### Create an environment
 
-Environments are provisioned by a script that creates the environment in Agent Manager and installs its API Platform Gateway via Helm. The Console builds the command for you.
+Environments are provisioned by a script that creates the environment in Agent Manager and installs its Choreo AI Gateway via Helm. The Console builds the command for you.
 
 1. Click **Create Environment**.
 2. Fill in the environment details.
@@ -48,7 +48,7 @@ Environments are provisioned by a script that creates the environment in Agent M
 3. Copy the generated command using the copy icon. Your access token is substituted into the command automatically when you copy.
 4. Run the command from a terminal that has `kubectl` and `helm` configured against your cluster.
 
-   The script creates the environment in Agent Manager and provisions an API Platform Gateway for that environment via Helm.
+   The script creates the environment in Agent Manager and provisions a Choreo AI Gateway for that environment via Helm.
 
    > The script is idempotent — it is safe to re-run. Once it completes, the new environment appears in the list.
 
@@ -94,7 +94,7 @@ The database is chosen when the environment is first created. The script blocks 
 
 ### Gateway topology
 
-Every environment gets an API Platform Gateway. Its **topology** decides whether one gateway handles both directions of traffic, or two gateways split the roles — an *ingress* gateway for traffic arriving at the agents deployed in the environment, and an *egress* gateway for the calls those agents make out to LLMs, MCP servers, and other APIs.
+Every environment gets a Choreo AI Gateway. Its **topology** decides whether one gateway handles both directions of traffic, or two gateways split the roles — an *ingress* gateway for traffic arriving at the agents deployed in the environment, and an *egress* gateway for the calls those agents make out to LLMs, MCP servers, and other APIs.
 
 | Topology | Helm releases installed | Namespaces | Registered gateway type |
 |---|---|---|---|
@@ -126,7 +126,7 @@ Deletion needs no equivalent flag: the delete command detects the egress release
 1. On the Environments page, open the **Delete** action for the environment you want to remove.
 2. Copy the generated command and run it from a terminal configured against your cluster (again with `kubectl` and `helm` configured).
 
-   The script uninstalls the environment's API Platform Gateway Helm release and then deletes the environment in Agent Manager.
+   The script uninstalls the environment's Choreo AI Gateway Helm release and then deletes the environment in Agent Manager.
 
    > **Warning:** Deleting an environment is permanent and cannot be undone. Any agent deployed to the environment will no longer be reachable, and the deployment will be permanently deleted.
 

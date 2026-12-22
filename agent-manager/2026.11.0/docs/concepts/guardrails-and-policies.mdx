@@ -13,7 +13,7 @@ Policies are built into the gateway image, not installed at runtime. Which polic
 
 Every policy originates in one of two places:
 
-- **Hub policies** are published to the WSO2 API Platform Policy Hub and referenced by Go module path. These are the policies a stock gateway image ships with.
+- **Hub policies** are published to the Policy Hub and referenced by Go module path. These are the policies a stock gateway image ships with.
 - **Local policies** are your own implementations, referenced by file path when the image is built. See [Use a Custom Gateway Image](../guides/platform-administration/use-a-custom-gateway-image.mdx).
 
 Both kinds are compiled into the image by the same build. Once the gateway is running, nothing distinguishes them except where their source came from.

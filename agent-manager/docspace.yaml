@@ -1,7 +1,7 @@
 # Doc space manifest (schemas/docspace.schema.json in the Platform).
 # Agent Manager's released versions, a sub Doc space of AI & Agent Management
 # (they were Agent Management's Self-hosted Editions): docs-agent-platform
-# cloud-v2-dev, version-v2026.11.0 and version-v1.0.0.
+# main, version-v2026.11.0 and version-v1.0.0 (synced: see the README).
 schemaVersion: 1
 slug: agent-manager
 displayName: Agent Manager
